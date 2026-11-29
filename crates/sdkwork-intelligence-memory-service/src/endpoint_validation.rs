@@ -67,7 +67,20 @@ pub async fn build_pinned_http_client(
         .redirect(reqwest::redirect::Policy::none())
         .resolve_to_addrs(&host, &addresses)
         .build()
-        .map_err(|error| format!("create pinned HTTP client failed: {error}"))?;
+        .map_err(|error| {
+            // reqwest renders every builder failure as the bare string
+            // "builder error"; the cause (missing TLS backend, empty trust
+            // store, rejected resolver override) only lives in the source
+            // chain, so append it or the operator cannot act on the refusal.
+            let mut detail = error.to_string();
+            let mut source = std::error::Error::source(&error);
+            while let Some(cause) = source {
+                detail.push_str(": ");
+                detail.push_str(&cause.to_string());
+                source = cause.source();
+            }
+            format!("create pinned HTTP client failed: {detail}")
+        })?;
     Ok((parsed, client))
 }
 
