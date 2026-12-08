@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { MemoryPcSurface } from "../types.ts";
 
@@ -35,7 +35,7 @@ export interface MemoryConsoleScopeProps {
  * Standalone hosts mount it around the shell; embedding hosts mount it around
  * the embedded module surface. Both paths therefore share one stylesheet.
  */
-export function MemoryConsoleScope({ children, className, surface = "app-console" }: MemoryConsoleScopeProps) {
+export function MemoryConsoleScope({ children, className, surface = "app-console" }: MemoryConsoleScopeProps): ReactElement {
   return (
     <div
       className={memoryConsoleScopeClassName(surface, className)}

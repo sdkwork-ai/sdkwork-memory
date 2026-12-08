@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactPortal } from 'react';
 import { createPortal } from 'react-dom';
 import { Brain, Check, Copy, Loader2, Plus, X } from 'lucide-react';
 
@@ -88,7 +88,7 @@ export function MemorySpacePicker({
   onRetry,
   open,
   spaces,
-}: MemorySpacePickerProps) {
+}: MemorySpacePickerProps): ReactPortal | null {
   const translate = useMemoryPickerTranslate();
   const [composeMode, setComposeMode] = useState<'create' | 'clone' | null>(null);
   const [composeName, setComposeName] = useState('');

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { ShieldAlert } from "lucide-react";
 
 import { useMemoryI18n } from "../i18n/runtime.tsx";
@@ -14,7 +15,7 @@ export interface MemoryPermissionStateProps {
  * exactly the same denial semantics as the Memory application itself: the
  * module stays visible and explains why it is empty instead of hiding silently.
  */
-export function MemoryPermissionState({ titleKey }: MemoryPermissionStateProps) {
+export function MemoryPermissionState({ titleKey }: MemoryPermissionStateProps): ReactElement {
   const { translate } = useMemoryI18n();
   return (
     <section className="permission-state">

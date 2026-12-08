@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronLeft, ChevronRight, Database, Play, RefreshCw, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { uuid } from "@sdkwork/utils/id";
 
 import { useMemoryI18n } from "../i18n/runtime.tsx";
@@ -13,7 +13,7 @@ export interface MemoryModulePageProps {
   registry: MemoryResourceRegistry;
 }
 
-export function MemoryModulePage({ module, registry }: MemoryModulePageProps) {
+export function MemoryModulePage({ module, registry }: MemoryModulePageProps): ReactElement {
   const { locale, translate } = useMemoryI18n();
   const [resource, setResource] = useState<MemoryPcResourceKey>(module.resources[0] ?? "spaces");
   const [q, setQ] = useState("");

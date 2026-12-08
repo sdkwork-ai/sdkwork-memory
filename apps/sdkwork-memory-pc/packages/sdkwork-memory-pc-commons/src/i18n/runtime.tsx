@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type Context, type ReactElement, type ReactNode } from "react";
 
 import { messages as deDECommons } from "./de-DE/memory/commons/resource-workspace.ts";
 import { messages as enUSCommons } from "./en-US/memory/commons/resource-workspace.ts";
@@ -58,7 +58,7 @@ export interface MemoryI18nContextValue {
  * Exported so class components that must render above or below the provider
  * (the error boundary) can consume translations through `contextType`.
  */
-export const MemoryI18nContext = createContext<MemoryI18nContextValue | null>(null);
+export const MemoryI18nContext: Context<MemoryI18nContextValue | null> = createContext<MemoryI18nContextValue | null>(null);
 
 export interface MemoryI18nProviderProps {
   children: ReactNode;
@@ -67,7 +67,7 @@ export interface MemoryI18nProviderProps {
   setLocale(locale: MemoryLocale): void;
 }
 
-export function MemoryI18nProvider({ children, locale, modules, setLocale }: MemoryI18nProviderProps) {
+export function MemoryI18nProvider({ children, locale, modules, setLocale }: MemoryI18nProviderProps): ReactElement {
   const catalog = useMemo(() => buildCatalog(locale, modules), [locale, modules]);
   const value = useMemo<MemoryI18nContextValue>(() => ({
     locale,

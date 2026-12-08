@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import type { MemoryPcModuleDefinition, MemoryPcSurface, MemoryResourceRegistry } from "../types.ts";
@@ -22,7 +23,7 @@ export interface MemorySurfaceWorkspaceProps {
   userLabel?: string;
 }
 
-export function MemorySurfaceWorkspace(props: MemorySurfaceWorkspaceProps) {
+export function MemorySurfaceWorkspace(props: MemorySurfaceWorkspaceProps): ReactElement | null {
   const location = useLocation();
   const basePath = props.basePath ?? (props.surface === "backend-admin" ? "/admin" : "/console");
   const activeRoute = location.pathname.slice(basePath.length).split("/").filter(Boolean)[0];

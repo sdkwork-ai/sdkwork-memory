@@ -1,5 +1,5 @@
 import { Activity, BrainCircuit, Database, FlaskConical, Gauge, GitBranch, HeartPulse, Network, Search, Settings2, ShieldCheck, Sparkles, Users, type LucideIcon } from "lucide-react";
-import { type ReactNode } from "react";
+import { type ReactElement, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { MEMORY_LOCALE_LABELS, MEMORY_SUPPORTED_LOCALES, useMemoryI18n, type MemoryLocale } from "../i18n/runtime.tsx";
@@ -28,7 +28,7 @@ export interface MemorySurfaceShellProps {
   userLabel?: string;
 }
 
-export function MemorySurfaceShell({ activeRoute, children, modules, onSignOut, surface, userLabel }: MemorySurfaceShellProps) {
+export function MemorySurfaceShell({ activeRoute, children, modules, onSignOut, surface, userLabel }: MemorySurfaceShellProps): ReactElement {
   const { locale, setLocale, translate } = useMemoryI18n();
   const basePath = surface === "backend-admin" ? "/admin" : "/console";
   const SurfaceIcon = surface === "backend-admin" ? Activity : HeartPulse;

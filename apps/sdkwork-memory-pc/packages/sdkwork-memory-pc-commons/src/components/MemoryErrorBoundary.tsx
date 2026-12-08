@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, type Context, type ErrorInfo, type ReactNode } from "react";
 
 import { MEMORY_FALLBACK_CATALOG, MemoryI18nContext, type MemoryI18nContextValue } from "../i18n/runtime.tsx";
 
@@ -20,7 +20,7 @@ interface MemoryErrorBoundaryState {
  * the `en-US` commons catalog, so user-facing text still comes from i18n.
  */
 export class MemoryErrorBoundary extends Component<MemoryErrorBoundaryProps, MemoryErrorBoundaryState> {
-  static contextType = MemoryI18nContext;
+  static contextType: Context<MemoryI18nContextValue | null> = MemoryI18nContext;
   declare context: MemoryI18nContextValue | null;
 
   override state: MemoryErrorBoundaryState = { failed: false };
