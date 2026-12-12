@@ -17,6 +17,7 @@ sdkwork-intelligence-memory-service.workspace = true
 sdkwork-routes-memory-support.workspace = true
 sdkwork-iam-web-adapter.workspace = true
 sdkwork-web-axum.workspace = true
+sdkwork-utils-rust.workspace = true
 sdkwork-web-core.workspace = true
 
 [dev-dependencies]

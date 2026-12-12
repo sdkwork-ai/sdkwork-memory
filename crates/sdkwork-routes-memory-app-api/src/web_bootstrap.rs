@@ -5,7 +5,7 @@ use sdkwork_iam_web_adapter::IamWebRequestContextResolver;
 use sdkwork_memory_contract::MemoryAppRequestContext;
 use sdkwork_routes_memory_support::{
     harden_memory_web_framework_layer, memory_http_metrics, memory_web_auth_mode_from_env,
-    parse_principal_optional_u64, parse_principal_u64, with_problem_correlation, MemoryWebAuthMode,
+    parse_principal_u64, with_problem_correlation, MemoryWebAuthMode,
     ProductionFailClosedResolver,
 };
 use sdkwork_web_axum::{with_web_request_context, WebFrameworkLayer};
@@ -42,7 +42,10 @@ fn memory_app_context_from_web_request(
     let principal = context.principal.as_ref()?;
     let tenant_id = parse_principal_u64(principal.tenant_id())?;
     let actor_id = parse_principal_u64(principal.user_id());
-    let organization_id = parse_principal_optional_u64(principal.organization_id());
+    // Canonical numeric organization scope: IAM string-plane ids
+    // (`iamorg-<uuid>`) project deterministically instead of collapsing
+    // enterprise sessions to the tenant sentinel.
+    let organization_id = sdkwork_utils_rust::organization_scope_id(principal.organization_id());
     let session_id = principal.session_id().map(str::to_owned);
     Some(MemoryAppRequestContext {
         tenant_id,
