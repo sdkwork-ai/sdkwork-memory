@@ -8,22 +8,20 @@ use sdkwork_memory_spi::{
     CreateMemoryCandidateCommand, CreateMemoryRecordCommand, DecayMemoryHabitCommand,
     DeleteAllCanonicalMemoryCommand, DeleteCanonicalMemoryCommand, DeleteMemoryRecordCommand,
     ListMemoryAuditHistoryQuery, ListMemoryCandidatesQuery, ListMemoryRetrievalTracesQuery,
-    ListPendingMemoryOutboxQuery,
-    MarkMemoryOutboxFailedCommand, MarkMemoryOutboxPublishedCommand, MemoryAuditHistoryEntry,
-    MemoryAuditRecord,
-    MemoryAuditStorePort, MemoryBulkDeletionReceipt, MemoryCandidate, MemoryCandidateDetail,
-    MemoryCandidatePage, MemoryCandidatePromotion, MemoryCandidateStorePort,
-    MemoryCandidateSummary, MemoryCanonicalRecord, MemoryContextPackSnapshot,
-    MemoryDeletionReceipt, MemoryEvent, MemoryEventStorePort, MemoryHabit, MemoryHabitStorePort,
-    MemoryMutationJournal, MemoryOutboxEvent, MemoryOutboxStorePort, MemoryRecord,
-    MemoryRecordQuotaAdmission, MemoryRecordStorePort, MemoryRetrievalEventCandidate,
-    MemoryRetrievalHitDraft, MemoryRetrievalRecordCandidate, MemoryRetrievalTrace,
-    MemoryRetrievalTraceStorePort, MemoryRetrieverKind, MemoryRetrieverPort, MemoryRetrieverResult,
-    MemoryRetrieverSearchResult, MemoryScopeContext, MemorySensitivityReadScope, MemorySpiError,
-    MemorySpiResult, MetadataFilterExpression, PromoteMemoryCandidateAtomicCommand,
-    PromoteMemoryCandidateAtomicWithJournalCommand, PromoteMemoryHabitCommand,
-    RejectMemoryCandidateCommand, RetrieveCanonicalMemoryQuery, RetrieveMemoryAuditQuery,
-    RetrieveMemoryCandidateDetailQuery, RetrieveMemoryCandidateQuery,
+    ListPendingMemoryOutboxQuery, MarkMemoryOutboxFailedCommand, MarkMemoryOutboxPublishedCommand,
+    MemoryAuditHistoryEntry, MemoryAuditRecord, MemoryAuditStorePort, MemoryBulkDeletionReceipt,
+    MemoryCandidate, MemoryCandidateDetail, MemoryCandidatePage, MemoryCandidatePromotion,
+    MemoryCandidateStorePort, MemoryCandidateSummary, MemoryCanonicalRecord,
+    MemoryContextPackSnapshot, MemoryDeletionReceipt, MemoryEvent, MemoryEventStorePort,
+    MemoryHabit, MemoryHabitStorePort, MemoryMutationJournal, MemoryOutboxEvent,
+    MemoryOutboxStorePort, MemoryRecord, MemoryRecordQuotaAdmission, MemoryRecordStorePort,
+    MemoryRetrievalEventCandidate, MemoryRetrievalHitDraft, MemoryRetrievalRecordCandidate,
+    MemoryRetrievalTrace, MemoryRetrievalTraceStorePort, MemoryRetrieverKind, MemoryRetrieverPort,
+    MemoryRetrieverResult, MemoryRetrieverSearchResult, MemoryScopeContext,
+    MemorySensitivityReadScope, MemorySpiError, MemorySpiResult, MetadataFilterExpression,
+    PromoteMemoryCandidateAtomicCommand, PromoteMemoryCandidateAtomicWithJournalCommand,
+    PromoteMemoryHabitCommand, RejectMemoryCandidateCommand, RetrieveCanonicalMemoryQuery,
+    RetrieveMemoryAuditQuery, RetrieveMemoryCandidateDetailQuery, RetrieveMemoryCandidateQuery,
     RetrieveMemoryCandidatesCommand, RetrieveMemoryEventQuery, RetrieveMemoryHabitQuery,
     RetrieveMemoryOutboxQuery, RetrieveMemoryRecordQuery,
     RetrieveMemoryRetrievalTraceForTenantQuery, RetrieveMemoryRetrievalTraceQuery,
@@ -459,7 +457,8 @@ impl NativeSqlMemoryStore {
         // consolidated baseline (database/ddl/baseline/postgres/0001_memory_baseline.sql);
         // migrations/ is reserved for post-GA changes and the baseline folds them with
         // `-- source:` markers.
-        self.apply_embedded_sql_migrations(POSTGRES_EMBEDDED_PHASE1_MIGRATIONS).await
+        self.apply_embedded_sql_migrations(POSTGRES_EMBEDDED_PHASE1_MIGRATIONS)
+            .await
     }
 
     async fn apply_embedded_sql_migrations(
@@ -622,7 +621,10 @@ impl NativeSqlMemoryStore {
             if !is_unique_violation(&error) {
                 return Err(error.into());
             }
-            match self.retrieve_event_idempotency_state(scope, event_id).await? {
+            match self
+                .retrieve_event_idempotency_state(scope, event_id)
+                .await?
+            {
                 Some(existing)
                     if existing.space_id == scope.space_id
                         && existing.payload_json == payload_json
@@ -751,7 +753,10 @@ impl NativeSqlMemoryStore {
             if !is_unique_violation(&error) {
                 return Err(error.into());
             }
-            match self.retrieve_event_idempotency_state(scope, event_id).await? {
+            match self
+                .retrieve_event_idempotency_state(scope, event_id)
+                .await?
+            {
                 Some(existing)
                     if existing.space_id == scope.space_id
                         && existing.payload_json == payload_json
@@ -1082,11 +1087,11 @@ impl NativeSqlMemoryStore {
         .bind(old_memory_uuid)
         .fetch_optional(&mut *tx)
         .await?;
-        let old_row_id = old_row
-            .map(|row| row.get::<i64, _>("id"))
-            .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
+        let old_row_id = old_row.map(|row| row.get::<i64, _>("id")).ok_or_else(|| {
+            NativeSqlStoreError::InvariantViolation {
                 message: format!("supersede source memory {old_memory_uuid} not found"),
-            })?;
+            }
+        })?;
 
         create_record_open_api_on_tx(
             &mut *tx,
@@ -1118,13 +1123,13 @@ impl NativeSqlMemoryStore {
         .bind(new_memory_uuid)
         .fetch_optional(&mut *tx)
         .await?;
-        let new_row_id = new_row
-            .map(|row| row.get::<i64, _>("id"))
-            .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
+        let new_row_id = new_row.map(|row| row.get::<i64, _>("id")).ok_or_else(|| {
+            NativeSqlStoreError::InvariantViolation {
                 message: format!(
                     "supersede target memory {new_memory_uuid} not found after create"
                 ),
-            })?;
+            }
+        })?;
 
         let timestamp = now_text();
         sqlx::query(
@@ -1224,6 +1229,53 @@ impl NativeSqlMemoryStore {
         sensitivity_read_scope: i32,
         include_expired: bool,
     ) -> Result<Vec<NativeSqlMemoryRecordDetail>, NativeSqlStoreError> {
+        self.list_record_details_inner(
+            scope.tenant_id,
+            Some(scope.space_id),
+            query,
+            page_size,
+            cursor,
+            sensitivity_read_scope,
+            include_expired,
+        )
+        .await
+    }
+
+    /// Tenant-wide variant for elevated backend operators: one cursor list
+    /// across every space in the tenant, served by the `(tenant_id, uuid)`
+    /// unique index. Callers must gate this behind elevated tenant access;
+    /// ordinary callers stay on the space-scoped list above.
+    pub async fn list_record_details_for_tenant(
+        &self,
+        tenant_id: i64,
+        query: Option<&str>,
+        page_size: i32,
+        cursor: Option<&str>,
+        sensitivity_read_scope: i32,
+        include_expired: bool,
+    ) -> Result<Vec<NativeSqlMemoryRecordDetail>, NativeSqlStoreError> {
+        self.list_record_details_inner(
+            tenant_id,
+            None,
+            query,
+            page_size,
+            cursor,
+            sensitivity_read_scope,
+            include_expired,
+        )
+        .await
+    }
+
+    async fn list_record_details_inner(
+        &self,
+        tenant_id: i64,
+        space_id: Option<i64>,
+        query: Option<&str>,
+        page_size: i32,
+        cursor: Option<&str>,
+        sensitivity_read_scope: i32,
+        include_expired: bool,
+    ) -> Result<Vec<NativeSqlMemoryRecordDetail>, NativeSqlStoreError> {
         let page_size = clamp_list_page_size(page_size);
         let sensitivity_read_scope =
             sensitivity_read_scope.clamp(SENSITIVITY_READ_PUBLIC, SENSITIVITY_READ_OWNER);
@@ -1243,6 +1295,11 @@ impl NativeSqlMemoryStore {
             None
         } else {
             Some(now_text())
+        };
+        let space_predicate = if space_id.is_some() {
+            "AND r.space_id = ?"
+        } else {
+            ""
         };
 
         let rows = if query.is_empty() {
@@ -1273,7 +1330,7 @@ impl NativeSqlMemoryStore {
                 LEFT JOIN ai_record sub
                   ON sub.id = r.superseded_by_memory_id AND sub.tenant_id = r.tenant_id
                 WHERE r.tenant_id = ?
-                  AND r.space_id = ?
+                  {space_predicate}
                   AND r.status <> 'deleted'
                   AND r.uuid > ?
                 {RECORD_SENSITIVITY_FILTER_SQL}{expiration_predicate}
@@ -1281,11 +1338,14 @@ impl NativeSqlMemoryStore {
                 LIMIT ?
                 "#
             ))
-            .bind(scope.tenant_id)
-            .bind(scope.space_id)
-            .bind(cursor)
-            .bind(sensitivity_read_scope)
-            .bind(sensitivity_read_scope);
+            .bind(tenant_id);
+            if let Some(space_id) = space_id {
+                builder = builder.bind(space_id);
+            }
+            builder = builder
+                .bind(cursor)
+                .bind(sensitivity_read_scope)
+                .bind(sensitivity_read_scope);
             if let Some(reference) = &expiration_reference {
                 builder = builder.bind(reference);
             }
@@ -1319,7 +1379,7 @@ impl NativeSqlMemoryStore {
                 LEFT JOIN ai_record sub
                   ON sub.id = r.superseded_by_memory_id AND sub.tenant_id = r.tenant_id
                 WHERE r.tenant_id = ?
-                  AND r.space_id = ?
+                  {space_predicate}
                   AND r.status <> 'deleted'
                   AND r.uuid > ?
                   AND (lower(r.canonical_text) LIKE lower(?) ESCAPE '\'
@@ -1330,14 +1390,17 @@ impl NativeSqlMemoryStore {
                 LIMIT ?
                 "#,
             ))
-            .bind(scope.tenant_id)
-            .bind(scope.space_id)
-            .bind(cursor)
-            .bind(&pattern)
-            .bind(&pattern)
-            .bind(&pattern)
-            .bind(sensitivity_read_scope)
-            .bind(sensitivity_read_scope);
+            .bind(tenant_id);
+            if let Some(space_id) = space_id {
+                builder = builder.bind(space_id);
+            }
+            builder = builder
+                .bind(cursor)
+                .bind(&pattern)
+                .bind(&pattern)
+                .bind(&pattern)
+                .bind(sensitivity_read_scope)
+                .bind(sensitivity_read_scope);
             if let Some(reference) = &expiration_reference {
                 builder = builder.bind(reference);
             }
@@ -1895,7 +1958,10 @@ impl NativeSqlMemoryStore {
             if !is_unique_violation(&error) {
                 return Err(error.into());
             }
-            match self.retrieve_event_idempotency_state(scope, event_id).await? {
+            match self
+                .retrieve_event_idempotency_state(scope, event_id)
+                .await?
+            {
                 Some(existing)
                     if existing.space_id == scope.space_id
                         && existing.payload_json == payload_json
@@ -4547,8 +4613,7 @@ impl NativeSqlMemoryStore {
         let mut memory_id_lookup: std::collections::HashMap<String, i64> =
             std::collections::HashMap::new();
         let mut distinct_memory_ids: Vec<&str> = Vec::new();
-        let mut seen_memory_ids: std::collections::HashSet<&str> =
-            std::collections::HashSet::new();
+        let mut seen_memory_ids: std::collections::HashSet<&str> = std::collections::HashSet::new();
         for hit in &command.hits {
             if let Some(memory_id) = hit.memory_id.as_deref() {
                 if seen_memory_ids.insert(memory_id) {
@@ -4796,7 +4861,8 @@ impl NativeSqlMemoryStore {
     }
 
     async fn apply_sqlite_phase1_migration(&self) -> Result<(), NativeSqlStoreError> {
-        self.apply_embedded_sql_migrations(SQLITE_EMBEDDED_PHASE1_MIGRATIONS).await
+        self.apply_embedded_sql_migrations(SQLITE_EMBEDDED_PHASE1_MIGRATIONS)
+            .await
     }
 
     async fn retrieve_event_idempotency_state(
@@ -6111,7 +6177,9 @@ impl MemoryRetrieverPort for NativeSqlMemoryStore {
             .search_memory_candidates(&SearchMemoryCandidatesQuery {
                 scope,
                 query: command.query,
-                limit: command.limit.clamp(1, sdkwork_memory_spi::MAX_MEMORY_RETRIEVAL_CANDIDATES),
+                limit: command
+                    .limit
+                    .clamp(1, sdkwork_memory_spi::MAX_MEMORY_RETRIEVAL_CANDIDATES),
                 retriever_kinds: vec![
                     MemoryRetrieverKind::Sql,
                     MemoryRetrieverKind::Keyword,
@@ -7298,7 +7366,11 @@ impl NativeSqlMemoryStore {
     /// the writer produced — defaulting would silently flip
     /// degraded/truncated flags, so the drift propagates as a storage error
     /// (masked to a fixed detail at the API boundary) after the error log.
-    fn decode_bool(&self, row: &sqlx::any::AnyRow, column: &str) -> Result<bool, NativeSqlStoreError> {
+    fn decode_bool(
+        &self,
+        row: &sqlx::any::AnyRow,
+        column: &str,
+    ) -> Result<bool, NativeSqlStoreError> {
         match self.dialect {
             MemorySqlDialect::Sqlite => Ok(sqlite_int_to_bool(row.get(column))),
             MemorySqlDialect::Postgres => row
@@ -7311,7 +7383,9 @@ impl NativeSqlMemoryStore {
                         "boolean column failed to decode on PostgreSQL; schema drift suspected"
                     );
                     NativeSqlStoreError::InvariantViolation {
-                        message: format!("boolean column `{column}` failed to decode on PostgreSQL"),
+                        message: format!(
+                            "boolean column `{column}` failed to decode on PostgreSQL"
+                        ),
                     }
                 }),
         }
@@ -7577,7 +7651,9 @@ mod embedded_migration_guard_tests {
             .join("../../database/migrations/postgres");
         let on_disk: BTreeSet<String> = std::fs::read_dir(&migrations_dir)
             .unwrap_or_else(|error| {
-                panic!("postgres migrations directory must be readable at {migrations_dir:?}: {error}")
+                panic!(
+                    "postgres migrations directory must be readable at {migrations_dir:?}: {error}"
+                )
             })
             .filter_map(|entry| entry.ok())
             .map(|entry| entry.file_name().to_string_lossy().into_owned())

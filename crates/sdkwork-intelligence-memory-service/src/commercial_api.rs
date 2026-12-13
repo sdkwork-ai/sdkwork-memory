@@ -10,14 +10,14 @@ use sdkwork_memory_contract::{
     CreatePolicyAssignmentCommand, CreatePolicyCommand, CreateSubjectCommand, ListBindingsQuery,
     ListCapabilityBindingsQuery, ListEdgesQuery, ListEntitiesQuery, ListPoliciesQuery,
     ListPolicyAssignmentsQuery, ListSubjectsQuery, ListUsageQuery, MemoryBinding,
-    MemoryBindingList, MemoryCapabilityBinding, MemoryCapabilityBindingList, MemoryCommercialReadiness,
-    MemoryEdge, MemoryEdgeList, MemoryEntity, MemoryEntityList, MemoryOpenApiRequestContext,
-    MemoryPolicy, MemoryPolicyAssignment, MemoryPolicyAssignmentList, MemoryPolicyList,
-    MemoryResolvedCapabilityList, MemoryServiceError, MemoryServiceResult, MemorySubject,
-    MemorySubjectList, MemoryUsageEntry, MemoryUsageList, PolicyAssignmentTargetType,
-    PolicyInheritanceMode, RebuildCommercialReadinessCommand, ResolveCapabilitiesQuery,
-    ResolvedCapability, SubjectType, UpdateEdgeCommand, UpdateEntityCommand,
-    UpdatePolicyAssignmentCommand, UpdatePolicyCommand, UpdateSubjectCommand,
+    MemoryBindingList, MemoryCapabilityBinding, MemoryCapabilityBindingList,
+    MemoryCommercialReadiness, MemoryEdge, MemoryEdgeList, MemoryEntity, MemoryEntityList,
+    MemoryOpenApiRequestContext, MemoryPolicy, MemoryPolicyAssignment, MemoryPolicyAssignmentList,
+    MemoryPolicyList, MemoryResolvedCapabilityList, MemoryServiceError, MemoryServiceResult,
+    MemorySubject, MemorySubjectList, MemoryUsageEntry, MemoryUsageList,
+    PolicyAssignmentTargetType, PolicyInheritanceMode, RebuildCommercialReadinessCommand,
+    ResolveCapabilitiesQuery, ResolvedCapability, SubjectType, UpdateEdgeCommand,
+    UpdateEntityCommand, UpdatePolicyAssignmentCommand, UpdatePolicyCommand, UpdateSubjectCommand,
 };
 use sdkwork_memory_plugin_native_sql::{
     InsertCommercialReadinessCommand,
@@ -1428,7 +1428,9 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_usage_daily_for_tenant(
                 tenant_id,
-                cursor.as_ref().map(|(day, metric)| (day.as_str(), metric.as_str())),
+                cursor
+                    .as_ref()
+                    .map(|(day, metric)| (day.as_str(), metric.as_str())),
                 page_size,
             )
             .await
@@ -2270,7 +2272,10 @@ mod usage_list_tests {
                 .iter()
                 .map(|entry| (entry.day.as_str(), entry.metric.as_str()))
                 .collect::<Vec<_>>(),
-            vec![("2026-06-01", "event.create"), ("2026-06-01", "record.create")]
+            vec![
+                ("2026-06-01", "event.create"),
+                ("2026-06-01", "record.create")
+            ]
         );
         assert_eq!(first.page_info.has_more, Some(true));
         let next_cursor = first

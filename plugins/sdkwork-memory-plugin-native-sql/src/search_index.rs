@@ -116,11 +116,11 @@ impl NativeSqlMemoryStore {
         .bind(memory_uuid)
         .fetch_optional(&mut *executor)
         .await?;
-        let row_id = row
-            .map(|row| row.get::<i64, _>("id"))
-            .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
+        let row_id = row.map(|row| row.get::<i64, _>("id")).ok_or_else(|| {
+            NativeSqlStoreError::InvariantViolation {
                 message: format!("fts sync memory {memory_uuid} not found"),
-            })?;
+            }
+        })?;
         sqlx::query("DELETE FROM ai_record_fts WHERE rowid = ?")
             .bind(row_id)
             .execute(&mut *executor)

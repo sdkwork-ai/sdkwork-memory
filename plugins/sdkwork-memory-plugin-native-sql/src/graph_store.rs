@@ -1121,21 +1121,17 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
         scope: MemoryScopeContext,
         memory_ids: &[String],
     ) -> sdkwork_memory_spi::MemorySpiResult<Vec<EntityMemoryLink>> {
-        self.list_entity_memory_links_for_memories(
-            scope.tenant_id,
-            scope.space_id,
-            memory_ids,
-        )
-        .await
-        .map(|links| {
-            links
-                .into_iter()
-                .map(|link| EntityMemoryLink {
-                    entity_name: link.entity_name,
-                    memory_id: link.memory_id,
-                })
-                .collect()
-        })
-        .map_err(|err| crate::store::port_error("MemoryGraphPort", err))
+        self.list_entity_memory_links_for_memories(scope.tenant_id, scope.space_id, memory_ids)
+            .await
+            .map(|links| {
+                links
+                    .into_iter()
+                    .map(|link| EntityMemoryLink {
+                        entity_name: link.entity_name,
+                        memory_id: link.memory_id,
+                    })
+                    .collect()
+            })
+            .map_err(|err| crate::store::port_error("MemoryGraphPort", err))
     }
 }

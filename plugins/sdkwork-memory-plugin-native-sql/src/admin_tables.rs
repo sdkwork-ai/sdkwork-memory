@@ -955,9 +955,9 @@ impl NativeSqlMemoryStore {
     ) -> Result<Option<NativeSqlProviderHealthLease<'_>>, NativeSqlStoreError> {
         if self.dialect() == crate::MemorySqlDialect::Sqlite {
             return Ok(Some(NativeSqlProviderHealthLease {
-            connection: None,
-            _lifetime: std::marker::PhantomData,
-        }));
+                connection: None,
+                _lifetime: std::marker::PhantomData,
+            }));
         }
 
         let mut connection = self.pool().acquire().await?;

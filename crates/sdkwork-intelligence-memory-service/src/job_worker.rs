@@ -249,8 +249,14 @@ struct RetentionConfig {
 impl RetentionConfig {
     fn from_env() -> Self {
         Self {
-            outbox_terminal_days: read_retention_days("SDKWORK_MEMORY_RETENTION_OUTBOX_TERMINAL_DAYS", 7),
-            jobs_terminal_days: read_retention_days("SDKWORK_MEMORY_RETENTION_JOBS_TERMINAL_DAYS", 30),
+            outbox_terminal_days: read_retention_days(
+                "SDKWORK_MEMORY_RETENTION_OUTBOX_TERMINAL_DAYS",
+                7,
+            ),
+            jobs_terminal_days: read_retention_days(
+                "SDKWORK_MEMORY_RETENTION_JOBS_TERMINAL_DAYS",
+                30,
+            ),
             traces_days: read_retention_days("SDKWORK_MEMORY_RETENTION_TRACES_DAYS", 30),
             audit_days: read_retention_days("SDKWORK_MEMORY_RETENTION_AUDIT_DAYS", 90),
         }
@@ -495,7 +501,8 @@ async fn process_claimed_learning_job(
             // is exhausted (`requeue_failed_learning_job` decides in SQL).
             // The stale-crash sweep remains the path for hard process death.
             let error_json = serde_json::json!({ "message": error.to_string() }).to_string();
-            let max_attempts = platform::read_env_u64("SDKWORK_MEMORY_JOB_MAX_ATTEMPTS", 5).clamp(1, 20);
+            let max_attempts =
+                platform::read_env_u64("SDKWORK_MEMORY_JOB_MAX_ATTEMPTS", 5).clamp(1, 20);
             let backoff_seconds =
                 platform::read_env_u64("SDKWORK_MEMORY_JOB_RETRY_BACKOFF_SECS", 30);
             match service
@@ -638,12 +645,13 @@ async fn execute_learning_job(
     // never enter ai_learning_job. Executing one here would mutate tenant
     // scope without a governance audit trail.
     let input = match job.job_type.as_str() {
-        "extract" | "extraction" => job
-            .input_json
-            .as_deref()
-            .ok_or_else(|| LearningJobExecutionError::Execution {
-                message: "learning job input_json is missing".to_string(),
-            })?,
+        "extract" | "extraction" => {
+            job.input_json
+                .as_deref()
+                .ok_or_else(|| LearningJobExecutionError::Execution {
+                    message: "learning job input_json is missing".to_string(),
+                })?
+        }
         other => {
             return Err(LearningJobExecutionError::UnsupportedJobType {
                 job_type: other.to_string(),
@@ -1030,8 +1038,7 @@ async fn run_retrieval_quality_eval(
     // The raw eval configuration travels with the result so every persisted
     // score stays reviewable against the exact cases and gates that produced
     // it, even after the run row's `result_json` is overwritten on completion.
-    let original_config: Value =
-        serde_json::from_str(config_json).unwrap_or(Value::Null);
+    let original_config: Value = serde_json::from_str(config_json).unwrap_or(Value::Null);
     let result = serde_json::json!({
         "evalType": "retrieval_quality",
         "status": "completed",
@@ -1277,7 +1284,6 @@ async fn probe_provider_bindings(service: &OpenMemoryService) -> Result<(), Stri
 }
 
 async fn probe_provider_bindings_locked(service: &OpenMemoryService) -> Result<(), String> {
-
     let page_size = sdkwork_utils_rust::MAX_LIST_PAGE_SIZE;
     let page_size_usize = usize::try_from(page_size).unwrap_or(200);
     let mut tenant_cursor = None;

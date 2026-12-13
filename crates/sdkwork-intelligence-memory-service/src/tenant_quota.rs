@@ -265,7 +265,10 @@ mod tests {
                 .await
                 .expect("second cached resolution succeeds");
             assert_eq!(cached, uncached);
-            assert_eq!(cached_again, uncached, "the TTL cache serves the same limits");
+            assert_eq!(
+                cached_again, uncached,
+                "the TTL cache serves the same limits"
+            );
         }
 
         #[tokio::test]

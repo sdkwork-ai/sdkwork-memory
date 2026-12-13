@@ -12,8 +12,7 @@ use sqlx::{any::AnyRow, Row};
 
 use crate::pool_backend::MemorySqlDialect;
 use crate::store::{
-    record_detail_from_row, NativeSqlMemoryRecordDetail, NativeSqlMemoryStore,
-    NativeSqlStoreError,
+    record_detail_from_row, NativeSqlMemoryRecordDetail, NativeSqlMemoryStore, NativeSqlStoreError,
 };
 
 impl NativeSqlMemoryStore {
@@ -571,9 +570,7 @@ impl NativeSqlMemoryStore {
                 "#,
                 crate::store::sql_placeholders(chunk.len())
             );
-            let mut query = sqlx::query(&sql)
-                .bind(scope.tenant_id)
-                .bind(scope.space_id);
+            let mut query = sqlx::query(&sql).bind(scope.tenant_id).bind(scope.space_id);
             for memory_id in chunk {
                 query = query.bind(memory_id);
             }
@@ -868,7 +865,10 @@ mod usage_metering_tests {
         // activity aggregate, not a live-active-record ledger. Pin that the
         // supersede action itself never charges and that create/delete keep
         // their signed arithmetic.
-        assert_eq!(usage_charge_for_journal_action("memory.record.supersede"), None);
+        assert_eq!(
+            usage_charge_for_journal_action("memory.record.supersede"),
+            None
+        );
         let (_, create_delta) =
             usage_charge_for_journal_action(JOURNAL_ACTION_RECORD_CREATE).expect("create charges");
         let (_, delete_delta) =

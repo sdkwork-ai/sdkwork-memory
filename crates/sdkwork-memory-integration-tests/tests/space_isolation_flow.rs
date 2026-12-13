@@ -85,3 +85,62 @@ async fn open_api_list_memories_requires_space_id_query_parameter() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn backend_list_memories_without_space_id_spans_spaces() {
+    let store = sdkwork_memory_test_support::space_fixtures::new_seeded_in_memory_store().await;
+    let app = build_router_with_open_api(OpenMemoryService::new(store));
+    let context = sdkwork_memory_contract::MemoryOpenApiRequestContext::for_backend_surface(
+        100_001,
+        Some(9001),
+    );
+
+    for space_id in ["1", "2"] {
+        let create = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mem/v3/api/memory/memories")
+                    .header("content-type", "application/json")
+                    .extension(context.clone())
+                    .body(Body::from(
+                        json!({
+                            "spaceId": space_id,
+                            "scope": "user",
+                            "memoryType": "semantic",
+                            "canonicalText": format!("memory in space {space_id}")
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create.status(), StatusCode::CREATED);
+    }
+
+    let list = app
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/mem/v3/api/memory/memories?page_size=20")
+                .extension(context)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list.status(), StatusCode::OK);
+    let body = to_bytes(list.into_body(), usize::MAX).await.unwrap();
+    let list_json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let items = api_envelope::items(&list_json);
+    let space_ids: Vec<&str> = items
+        .as_array()
+        .expect("items must be an array")
+        .iter()
+        .map(|item| item["spaceId"].as_str().expect("spaceId field"))
+        .collect();
+    assert!(space_ids.contains(&"1"), "space 1 memory missing: {items}");
+    assert!(space_ids.contains(&"2"), "space 2 memory missing: {items}");
+}

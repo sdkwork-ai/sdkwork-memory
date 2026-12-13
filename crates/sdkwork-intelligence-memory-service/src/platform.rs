@@ -173,12 +173,9 @@ static LAST_ID_GENERATION_FAILED: std::sync::atomic::AtomicBool =
 pub fn numeric_id_generator_healthy() -> bool {
     id_generator_health(
         LAST_ID_GENERATION_FAILED.load(std::sync::atomic::Ordering::Relaxed),
-        ID_GENERATOR.get().map(|holder| {
-            holder
-                ._lease
-                .as_ref()
-                .map(NodeLease::is_healthy)
-        }),
+        ID_GENERATOR
+            .get()
+            .map(|holder| holder._lease.as_ref().map(NodeLease::is_healthy)),
     )
 }
 
@@ -438,8 +435,8 @@ const CURSOR_TOKEN_PREFIX: &str = "v1";
 
 fn cursor_signing_key() -> &'static Vec<u8> {
     static KEY: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-    KEY.get_or_init(|| {
-        match std::env::var("SDKWORK_MEMORY_CURSOR_SIGNING_KEY") {
+    KEY.get_or_init(
+        || match std::env::var("SDKWORK_MEMORY_CURSOR_SIGNING_KEY") {
             Ok(value) if !value.trim().is_empty() => value.into_bytes(),
             _ => {
                 tracing::warn!(
@@ -449,8 +446,8 @@ fn cursor_signing_key() -> &'static Vec<u8> {
                 );
                 b"sdkwork-memory-cursor-v1".to_vec()
             }
-        }
-    })
+        },
+    )
 }
 
 /// Minimum `SDKWORK_MEMORY_CURSOR_SIGNING_KEY` length in production: an HMAC
@@ -480,7 +477,9 @@ fn validate_cursor_signing_key(key: Option<String>) -> Result<(), String> {
          cursor-signing fallback is not acceptable for production deployments"
             .to_string()
     };
-    let key = key.filter(|value| !value.trim().is_empty()).ok_or_else(missing)?;
+    let key = key
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(missing)?;
     if key.as_bytes().len() < MIN_CURSOR_SIGNING_KEY_BYTES {
         return Err(format!(
             "SDKWORK_MEMORY_CURSOR_SIGNING_KEY must be at least {MIN_CURSOR_SIGNING_KEY_BYTES} \
@@ -546,7 +545,6 @@ pub fn decode_list_cursor(cursor: Option<&str>) -> MemoryServiceResult<Option<St
 }
 
 pub fn memory_cursor_page_info(
-
     page_size: i32,
     has_more: bool,
     next_cursor: Option<String>,
@@ -554,10 +552,10 @@ pub fn memory_cursor_page_info(
     cursor_window_page_info(
         Some(usize::try_from(page_size).unwrap_or(DEFAULT_PAGE_SIZE as usize)),
         if has_more {
-        next_cursor.as_deref().map(encode_list_cursor)
-    } else {
-        None
-    },
+            next_cursor.as_deref().map(encode_list_cursor)
+        } else {
+            None
+        },
         has_more,
     )
 }
@@ -625,7 +623,10 @@ mod tests {
     #[test]
     fn cursor_tokens_round_trip() {
         let token = encode_list_cursor("42");
-        assert_eq!(decode_list_cursor(Some(&token)).unwrap().as_deref(), Some("42"));
+        assert_eq!(
+            decode_list_cursor(Some(&token)).unwrap().as_deref(),
+            Some("42")
+        );
         // Absent and blank cursors mean "first page" and pass through.
         assert_eq!(decode_list_cursor(None).unwrap(), None);
         assert_eq!(decode_list_cursor(Some("  ")).unwrap(), None);

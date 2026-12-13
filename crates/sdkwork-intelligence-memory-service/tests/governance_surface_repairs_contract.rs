@@ -310,13 +310,13 @@ async fn candidate_review_persists_the_operator_reason() {
         &service,
         app_context(),
         ListCandidatesQuery {
-                cursor: None,
-                page_size: None,
-                space_id: Some(1),
-            },
-        )
-        .await
-        .unwrap();
+            cursor: None,
+            page_size: None,
+            space_id: Some(1),
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!(candidates.items.len(), 2);
     let mut candidate_ids: Vec<u64> = candidates
         .items
@@ -330,14 +330,14 @@ async fn candidate_review_persists_the_operator_reason() {
         &service,
         app_context(),
         reject_id,
-            MemoryReviewRequest {
-                reason: Some("not stable".to_string()),
-                reviewer_note: Some("duplicate of another memory".to_string()),
-                metadata: None,
-            },
-        )
-        .await
-        .unwrap();
+        MemoryReviewRequest {
+            reason: Some("not stable".to_string()),
+            reviewer_note: Some("duplicate of another memory".to_string()),
+            metadata: None,
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!(rejected.decision_state, "rejected");
     let rejected_row = store
         .retrieve_candidate(&audit_scope(), &reject_id.to_string())
@@ -354,14 +354,14 @@ async fn candidate_review_persists_the_operator_reason() {
         &service,
         app_context(),
         approve_id,
-            MemoryReviewRequest {
-                reason: Some("verified against the source event".to_string()),
-                reviewer_note: None,
-                metadata: None,
-            },
-        )
-        .await
-        .unwrap();
+        MemoryReviewRequest {
+            reason: Some("verified against the source event".to_string()),
+            reviewer_note: None,
+            metadata: None,
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!(approved.decision_state, "approved");
     let review_audits = store
         .list_audit_logs_for_tenant(
@@ -390,29 +390,33 @@ async fn candidate_review_persists_the_operator_reason() {
 async fn retrieval_trace_read_surfaces_the_stored_timestamp_and_space() {
     let store = store_with_owned_space().await;
     let service = OpenMemoryService::new(store.clone());
-    MemoryOpenApi::create_memory(&service, open_context(), memory_request("trace probe memory"))
-        .await
-        .unwrap();
+    MemoryOpenApi::create_memory(
+        &service,
+        open_context(),
+        memory_request("trace probe memory"),
+    )
+    .await
+    .unwrap();
     let result = MemoryOpenApi::create_retrieval(
         &service,
         open_context(),
-            MemoryRetrievalRequest {
-                query: "trace probe".to_string(),
-                space_ids: vec![1],
-                actor_id: Some(ACTOR_ID.to_string()),
-                retrieval_profile_id: None,
-                memory_types: None,
-                filters: None,
-                top_k: 5,
-                context_budget_tokens: 512,
-                show_expired: None,
-                threshold: None,
-                explain: None,
-                include_trace: Some(true),
-            },
-        )
-        .await
-        .unwrap();
+        MemoryRetrievalRequest {
+            query: "trace probe".to_string(),
+            space_ids: vec![1],
+            actor_id: Some(ACTOR_ID.to_string()),
+            retrieval_profile_id: None,
+            memory_types: None,
+            filters: None,
+            top_k: 5,
+            context_budget_tokens: 512,
+            show_expired: None,
+            threshold: None,
+            explain: None,
+            include_trace: Some(true),
+        },
+    )
+    .await
+    .unwrap();
     let trace_id = result
         .trace
         .as_ref()
@@ -672,14 +676,10 @@ async fn subject_scoped_capability_binding_denies_write_for_the_bound_actor() {
 
     // The owner passes ownership and the (absent) binding gate, then hits the
     // subject-scoped capability deny.
-    let denied = MemoryAppApi::update_space(
-        &service,
-        app_context(),
-        1,
-        space_request("Denied Rename"),
-    )
-    .await
-    .unwrap_err();
+    let denied =
+        MemoryAppApi::update_space(&service, app_context(), 1, space_request("Denied Rename"))
+            .await
+            .unwrap_err();
     assert_eq!(denied.kind, MemoryServiceErrorKind::Forbidden);
     assert!(
         denied.detail.contains("capability policy"),

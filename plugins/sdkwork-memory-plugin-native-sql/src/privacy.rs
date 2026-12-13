@@ -452,11 +452,8 @@ impl NativeSqlMemoryStore {
         tenant_id: i64,
         space_id: i64,
     ) -> Result<u32, NativeSqlStoreError> {
-        self.delete_events_batched(
-            "tenant_id = ? AND space_id = ?",
-            &[tenant_id, space_id],
-        )
-        .await
+        self.delete_events_batched("tenant_id = ? AND space_id = ?", &[tenant_id, space_id])
+            .await
     }
 
     async fn delete_events_for_user_all_spaces(
@@ -506,15 +503,17 @@ impl NativeSqlMemoryStore {
 
             // Children first: the foreign key from ai_record_source.event_id
             // aborts the event delete otherwise.
-            let mut source_delete =
-                sqlx::query(&format!("DELETE FROM ai_record_source WHERE event_id IN ({placeholders})"));
+            let mut source_delete = sqlx::query(&format!(
+                "DELETE FROM ai_record_source WHERE event_id IN ({placeholders})"
+            ));
             for id in &ids {
                 source_delete = source_delete.bind(id);
             }
             source_delete.execute(self.pool()).await?;
 
-            let mut event_delete =
-                sqlx::query(&format!("DELETE FROM ai_event WHERE id IN ({placeholders})"));
+            let mut event_delete = sqlx::query(&format!(
+                "DELETE FROM ai_event WHERE id IN ({placeholders})"
+            ));
             for id in &ids {
                 event_delete = event_delete.bind(id);
             }

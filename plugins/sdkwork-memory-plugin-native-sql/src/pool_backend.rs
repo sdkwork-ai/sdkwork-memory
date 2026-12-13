@@ -56,8 +56,12 @@ pub async fn connect_any_pool(
         // `normalize_memory_database_config`): foreign key enforcement plus a
         // busy timeout so cross-process lock contention degrades into a wait
         // instead of an immediate SQLITE_BUSY error.
-        sqlx::query("PRAGMA foreign_keys = ON").execute(&pool).await?;
-        sqlx::query("PRAGMA busy_timeout = 5000").execute(&pool).await?;
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&pool)
+            .await?;
+        sqlx::query("PRAGMA busy_timeout = 5000")
+            .execute(&pool)
+            .await?;
     }
     Ok((pool, dialect))
 }

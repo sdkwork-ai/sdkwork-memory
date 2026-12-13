@@ -390,9 +390,12 @@ impl OpenMemoryService {
             if let Some(cached) = owner_cache.get(&space_id) {
                 return Ok(*cached);
             }
-            let is_owner =
-                access::actual_actor_is_space_owner(&service.runtime_data_plane, open_context, space_id)
-                    .await?;
+            let is_owner = access::actual_actor_is_space_owner(
+                &service.runtime_data_plane,
+                open_context,
+                space_id,
+            )
+            .await?;
             owner_cache.insert(space_id, is_owner);
             Ok(is_owner)
         }
@@ -594,7 +597,10 @@ impl MemoryAppApi for OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let page_size = crate::platform::validated_page_size(query.page_size)?;
         let cursor_space_id = self
-            .resolve_space_list_cursor(tenant_id, platform::decode_list_cursor(query.cursor.as_deref())?.as_deref())
+            .resolve_space_list_cursor(
+                tenant_id,
+                platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
+            )
             .await?;
         let actor_scope = context.actor_id.map(|value| value.to_string());
         let rows = self
@@ -1163,7 +1169,8 @@ impl MemoryAppApi for OpenMemoryService {
         // is crossed. The previous chain encoded the same payload three
         // times (Value, size probe, final bytes) and held every copy
         // concurrently.
-        let export_body = Self::encode_export_payload(&request.format, &payload, max_payload_bytes)?;
+        let export_body =
+            Self::encode_export_payload(&request.format, &payload, max_payload_bytes)?;
         let export_payload_size_bytes = export_body.len();
         crate::domain_metrics::memory_domain_metrics()
             .record_export_payload_bytes(export_payload_size_bytes);
@@ -1764,7 +1771,10 @@ impl MemoryBackendApi for OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let page_size = crate::platform::validated_page_size(query.page_size)?;
         let cursor_space_id = self
-            .resolve_space_list_cursor(tenant_id, platform::decode_list_cursor(query.cursor.as_deref())?.as_deref())
+            .resolve_space_list_cursor(
+                tenant_id,
+                platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
+            )
             .await?;
         let rows = self
             .store
@@ -2443,7 +2453,6 @@ fn map_audit_log(row: NativeSqlAuditLogRow) -> MemoryServiceResult<MemoryAuditLo
         created_at: row.created_at,
     })
 }
-
 
 const ABSOLUTE_MAX_EXPORT_BYTES: usize = 256 * 1024 * 1024;
 

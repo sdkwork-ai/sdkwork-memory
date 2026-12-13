@@ -127,9 +127,7 @@ impl NativeSqlMemoryStore {
             )
         "#;
         let hits = self.purge_batches(HITS_SQL, older_than_seconds).await?;
-        let context_packs = self
-            .purge_batches(PACKS_SQL, older_than_seconds)
-            .await?;
+        let context_packs = self.purge_batches(PACKS_SQL, older_than_seconds).await?;
         let traces = self.purge_batches(TRACES_SQL, older_than_seconds).await?;
         Ok(RetrievalTracePurgeStats {
             hits,

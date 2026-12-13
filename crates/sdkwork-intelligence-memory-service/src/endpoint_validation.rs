@@ -172,9 +172,7 @@ fn is_public_ipv6(ip: Ipv6Addr) -> bool {
         || (segments[0] & 0xffc0) == 0xfe80
         || (segments[0] == 0x2001 && segments[1] == 0x0db8)
         || (segments[0] == 0x2001 && segments[1] == 0 && !is_public_ipv4(embedded_teredo_server))
-        || (segments[0] == 0x0064
-            && segments[1] == 0xff9b
-            && !is_public_ipv4(embedded_nat64))
+        || (segments[0] == 0x0064 && segments[1] == 0xff9b && !is_public_ipv4(embedded_nat64))
         || (segments[0] == 0x2002 && !is_public_ipv4(embedded_6to4)))
 }
 

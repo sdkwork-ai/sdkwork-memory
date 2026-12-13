@@ -295,7 +295,10 @@ async fn provider_health_keeps_unknown_out_of_the_healthy_aggregate() {
         .await
         .unwrap();
     assert_eq!(unobserved.state_counts.unknown, 2);
-    assert_eq!(unobserved.health.status, MemoryProviderHealthStatus::Unknown);
+    assert_eq!(
+        unobserved.health.status,
+        MemoryProviderHealthStatus::Unknown
+    );
 }
 
 /// A model that refuses (or reports nothing usable for) every input event
@@ -311,10 +314,7 @@ async fn llm_extraction_that_yields_no_candidates_answers_ok_with_a_note() {
             "refusing"
         }
 
-        async fn generate(
-            &self,
-            _command: LanguageModelCommand,
-        ) -> Result<String, MemorySpiError> {
+        async fn generate(&self, _command: LanguageModelCommand) -> Result<String, MemorySpiError> {
             Ok(String::from(r#"{"memory": []}"#))
         }
     }
@@ -323,7 +323,10 @@ async fn llm_extraction_that_yields_no_candidates_answers_ok_with_a_note() {
     let service = OpenMemoryService::new(store).with_llm(std::sync::Arc::new(RefusingLlm));
     let context = context();
     let event = service
-        .create_event(context.clone(), conversation_event(1, "refusal bait content"))
+        .create_event(
+            context.clone(),
+            conversation_event(1, "refusal bait content"),
+        )
         .await
         .unwrap();
 
@@ -430,14 +433,22 @@ async fn batch_memory_updates_keep_input_order_and_per_item_semantics() {
     let first = service
         .create_memory(
             context.clone(),
-            memory_request_with_metadata(1, "batch update target one", Some(json!({"origin": "a"}))),
+            memory_request_with_metadata(
+                1,
+                "batch update target one",
+                Some(json!({"origin": "a"})),
+            ),
         )
         .await
         .unwrap();
     let second = service
         .create_memory(
             context.clone(),
-            memory_request_with_metadata(1, "batch update target two", Some(json!({"origin": "b"}))),
+            memory_request_with_metadata(
+                1,
+                "batch update target two",
+                Some(json!({"origin": "b"})),
+            ),
         )
         .await
         .unwrap();
@@ -494,12 +505,10 @@ async fn batch_memory_updates_keep_input_order_and_per_item_semantics() {
     assert_eq!(reloaded.canonical_text, "batch updated text one");
 
     // An empty batch is an empty result, not an error.
-    assert!(
-        service
-            .update_memories_batch(context.clone(), 1, Vec::new())
-            .await
-            .is_empty()
-    );
+    assert!(service
+        .update_memories_batch(context.clone(), 1, Vec::new())
+        .await
+        .is_empty());
 
     // A caller without access to the space fails every slot with the same
     // whole-call denial instead of a partial write.

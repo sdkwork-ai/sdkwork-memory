@@ -12,15 +12,7 @@ const LATENCY_BOUNDS_MS: &[u64] = &[1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000,
 /// Cumulative upper bounds (inclusive) in bytes for export payload sizes,
 /// spanning the 4 MiB inline default through the 256 MiB hard cap.
 const EXPORT_BYTES_BOUNDS: &[u64] = &[
-    4096,
-    16384,
-    65536,
-    262144,
-    1048576,
-    4194304,
-    16777216,
-    67108864,
-    268435456,
+    4096, 16384, 65536, 262144, 1048576, 4194304, 16777216, 67108864, 268435456,
 ];
 
 /// Fixed-bucket Prometheus histogram with atomic counters and no external
@@ -66,7 +58,9 @@ impl Histogram {
             ));
         }
         cumulative += self.buckets[self.bounds.len()].load(Ordering::Relaxed);
-        rendered.push_str(&format!("{name}_bucket{{{labels},le=\"+Inf\"}} {cumulative}\n"));
+        rendered.push_str(&format!(
+            "{name}_bucket{{{labels},le=\"+Inf\"}} {cumulative}\n"
+        ));
         rendered.push_str(&format!(
             "{name}_sum{{{labels}}} {}\n{name}_count{{{labels}}} {}\n",
             self.sum.load(Ordering::Relaxed),
@@ -186,7 +180,8 @@ impl MemoryDomainMetrics {
     }
 
     pub fn record_eval_runs_dead(&self, count: u64) {
-        self.eval_runs_dead_total.fetch_add(count, Ordering::Relaxed);
+        self.eval_runs_dead_total
+            .fetch_add(count, Ordering::Relaxed);
     }
 
     pub fn record_retention_purged(&self, table: RetentionTable, count: u64) {

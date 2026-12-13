@@ -282,13 +282,12 @@ mod tests {
     fn rejects_blank_and_oversized_retrieval_queries() {
         validate_retrieval_query("needle in the haystack").expect("a normal query must pass");
         for blank in ["", "   ", "\n\t "] {
-            let error = validate_retrieval_query(blank)
-                .expect_err("a blank query must fail validation");
+            let error =
+                validate_retrieval_query(blank).expect_err("a blank query must fail validation");
             assert_eq!(error.detail, "query must not be blank");
         }
         let boundary = "a".repeat(MAX_RETRIEVAL_QUERY_CHARS);
-        validate_retrieval_query(&boundary)
-            .expect("a query at the character bound must pass");
+        validate_retrieval_query(&boundary).expect("a query at the character bound must pass");
         let oversized = "a".repeat(MAX_RETRIEVAL_QUERY_CHARS + 1);
         let error = validate_retrieval_query(&oversized)
             .expect_err("a query past the character bound must fail");

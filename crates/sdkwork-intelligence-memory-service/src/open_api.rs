@@ -357,9 +357,7 @@ impl OpenMemoryService {
             MemoryProviderHealthStatus::Healthy
         } else if state_counts.unhealthy > 0 {
             MemoryProviderHealthStatus::Unhealthy
-        } else if state_counts.healthy == 0
-            && state_counts.degraded == 0
-            && state_counts.other == 0
+        } else if state_counts.healthy == 0 && state_counts.degraded == 0 && state_counts.other == 0
         {
             MemoryProviderHealthStatus::Unknown
         } else {
@@ -1397,9 +1395,7 @@ impl OpenMemoryService {
                             // its update; that slot reports the same NotFound a
                             // single-record update would.
                             Ok(None) => {
-                                results.push(Err(MemoryServiceError::not_found(
-                                    "memory not found",
-                                )))
+                                results.push(Err(MemoryServiceError::not_found("memory not found")))
                             }
                             Err(error) => results.push(Err(error)),
                         }
@@ -1572,31 +1568,57 @@ impl MemoryOpenApi for OpenMemoryService {
         context: MemoryOpenApiRequestContext,
         query: ListMemoriesQuery,
     ) -> MemoryServiceResult<MemoryRecordList> {
-        let space_id = access::require_list_space_id(query.space_id)?;
-        let authorization = access::authorize_actor_for_space_retrieval(
-            &self.runtime_data_plane,
-            &context,
-            space_id,
-        )
-        .await?;
-        let scope = Self::scope(&context, space_id)?;
         let page_size = platform::validated_page_size(query.page_size)?;
         let page_size_usize = usize::try_from(page_size).unwrap_or(20);
-        let sensitivity_scope =
-            access::sensitivity_read_scope(&context, authorization.actor_is_space_owner);
-
-        let rows = self
-            .store
-            .list_record_details(
-                &scope,
-                query.q.as_deref(),
-                page_size,
-                platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
-                sensitivity_scope,
-                query.show_expired.unwrap_or(false),
-            )
-            .await
-            .map_err(Self::map_store_error)?;
+        let cursor = platform::decode_list_cursor(query.cursor.as_deref())?;
+        let rows = match query.space_id {
+            Some(space_id) => {
+                let authorization = access::authorize_actor_for_space_retrieval(
+                    &self.runtime_data_plane,
+                    &context,
+                    space_id,
+                )
+                .await?;
+                let scope = Self::scope(&context, space_id)?;
+                let sensitivity_scope =
+                    access::sensitivity_read_scope(&context, authorization.actor_is_space_owner);
+                self.store
+                    .list_record_details(
+                        &scope,
+                        query.q.as_deref(),
+                        page_size,
+                        cursor.as_deref(),
+                        sensitivity_scope,
+                        query.show_expired.unwrap_or(false),
+                    )
+                    .await
+                    .map_err(Self::map_store_error)?
+            }
+            None => {
+                // Tenant-wide listing is a backend-operator surface: elevated
+                // contexts page across every space in the tenant (served by
+                // the (tenant_id, uuid) index); ordinary callers must name
+                // their space through the space-scoped branch above.
+                if !context.elevated_tenant_access {
+                    return Err(MemoryServiceError::validation(
+                        "spaceId query parameter is required",
+                    ));
+                }
+                let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
+                let sensitivity_scope = access::sensitivity_read_scope(&context, false);
+                self.store
+                    .list_record_details_for_tenant(
+                        tenant_id,
+                        query.q.as_deref(),
+                        page_size,
+                        cursor.as_deref(),
+                        sensitivity_scope,
+                        query.show_expired.unwrap_or(false),
+                    )
+                    .await
+                    .map_err(Self::map_store_error)?
+            }
+        };
 
         let has_more = rows.len() > page_size_usize;
         let page_rows: Vec<_> = rows.into_iter().take(page_size_usize).collect();
@@ -2214,9 +2236,7 @@ impl MemoryOpenApi for OpenMemoryService {
                 let effective_threshold = if vector_similarities.is_empty() {
                     if semantic_threshold > 0.0 && !record_inputs.is_empty() {
                         retrieval_degraded = true;
-                        if !degradation_codes
-                            .contains(&"semantic_threshold_relaxed".to_string())
-                        {
+                        if !degradation_codes.contains(&"semantic_threshold_relaxed".to_string()) {
                             degradation_codes.push("semantic_threshold_relaxed".to_string());
                         }
                     }
@@ -2606,10 +2626,7 @@ impl MemoryOpenApi for OpenMemoryService {
         &self,
         context: MemoryOpenApiRequestContext,
     ) -> MemoryServiceResult<MemoryProviderHealth> {
-        Ok(self
-            .retrieve_provider_health_summary(context)
-            .await?
-            .health)
+        Ok(self.retrieve_provider_health_summary(context).await?.health)
     }
 
     #[tracing::instrument(

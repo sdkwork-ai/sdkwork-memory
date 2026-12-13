@@ -245,7 +245,8 @@ impl OpenMemoryService {
             return Ok(());
         }
 
-        let scope = crate::commercial_api::commercial_mutation_scope(context, tenant_id, space_id_i64);
+        let scope =
+            crate::commercial_api::commercial_mutation_scope(context, tenant_id, space_id_i64);
         let journal =
             crate::commercial_api::commercial_mutation_journal("entity", &entity_id, "created")?;
         let created = self
@@ -272,7 +273,10 @@ impl OpenMemoryService {
             Err(error) => {
                 let present = self
                     .graph
-                    .retrieve_entity(RetrieveGraphEntityQuery { tenant_id, entity_id })
+                    .retrieve_entity(RetrieveGraphEntityQuery {
+                        tenant_id,
+                        entity_id,
+                    })
                     .await
                     .map_err(map_memory_spi_error)?
                     .is_some();
@@ -389,5 +393,7 @@ impl OpenMemoryService {
 /// SHA-256 of `mem0/<space>/<kind>/<reference>`; 64 hex characters, which is
 /// exactly the width of `ai_entity.uuid`.
 fn mem0_entity_uuid(space_id: u64, entity_kind: &str, entity_ref: &str) -> String {
-    sdkwork_utils_rust::sha256_hash(format!("mem0/{space_id}/{entity_kind}/{entity_ref}").as_bytes())
+    sdkwork_utils_rust::sha256_hash(
+        format!("mem0/{space_id}/{entity_kind}/{entity_ref}").as_bytes(),
+    )
 }

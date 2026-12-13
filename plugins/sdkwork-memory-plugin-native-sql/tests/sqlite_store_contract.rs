@@ -5,14 +5,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use sdkwork_database_config::{DatabaseConfig, DatabaseEngine};
 use sdkwork_memory_plugin_native_sql::{
-    StaleRequeueCounts,
     build_native_sql_candidate_store, build_native_sql_habit_store,
     build_native_sql_retrieval_trace_store, ConsolidateDuplicateRecordsCommand,
     FinishLearningJobCommand, InsertEdgeCommand, InsertEntityCommand, InsertLearningJobCommand,
     InsertMemoryEvalRunCommand, InsertPolicyCommand, InsertSubjectCommand,
     NativeSqlAppendOutboxEventCommand, NativeSqlCreateSpaceCommand, NativeSqlMemoryStore,
     NativeSqlStoreError, NativeSqlUsageDailyRow, PromoteApprovedCandidateCommand,
-    UpdateEntityCommand, UpdateEvalRunStateCommand, MAX_ENTITY_LINK_RESULTS,
+    StaleRequeueCounts, UpdateEntityCommand, UpdateEvalRunStateCommand, MAX_ENTITY_LINK_RESULTS,
     SENSITIVITY_READ_OWNER,
 };
 use sdkwork_memory_spi::{
@@ -411,7 +410,10 @@ async fn sqlite_learning_job_completion_is_fenced_by_execution_lease() {
     .unwrap();
     assert_eq!(
         store.requeue_stale_running_learning_jobs(30).await.unwrap(),
-        StaleRequeueCounts { requeued: 1, dead: 0 }
+        StaleRequeueCounts {
+            requeued: 1,
+            dead: 0
+        }
     );
     let replacement = store
         .claim_queued_learning_jobs(1, "job-worker-b", "job-lease-b", 30)
@@ -460,11 +462,17 @@ async fn sqlite_learning_job_idempotency_key_replay_resolves_to_the_stored_job()
         idempotency_key: Some("http-idempotency-key-1"),
         input_json: Some(r#"{"spaceId":"10"}"#),
     };
-    store.insert_learning_job(command("keyed-job-1")).await.unwrap();
+    store
+        .insert_learning_job(command("keyed-job-1"))
+        .await
+        .unwrap();
     // A concurrent replica enqueued the same logical job first: the partial
     // unique index fires, and the conflict recovery must resolve to the
     // stored job instead of surfacing a constraint error.
-    store.insert_learning_job(command("keyed-job-replay")).await.unwrap();
+    store
+        .insert_learning_job(command("keyed-job-replay"))
+        .await
+        .unwrap();
 
     let stored = store
         .retrieve_learning_job_for_tenant(77, "keyed-job-1")
@@ -723,7 +731,10 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
         .unwrap()
         .unwrap();
     assert_eq!(untouched.state, "running");
-    assert_eq!(untouched.version, version_before, "a fenced requeue must not charge");
+    assert_eq!(
+        untouched.version, version_before,
+        "a fenced requeue must not charge"
+    );
 
     // Below the ceiling: back to 'queued' with backoff and version + 1.
     let requeued = store
@@ -750,13 +761,14 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
         version_before + 1,
         "a requeue must charge version + 1 like the terminal finish does"
     );
-    let next_attempt_at: Option<String> =
-        sqlx::query_scalar("SELECT next_attempt_at FROM ai_learning_job WHERE tenant_id = ? AND uuid = ?")
-            .bind(77_i64)
-            .bind("requeue-job-1")
-            .fetch_one(store.pool())
-            .await
-            .unwrap();
+    let next_attempt_at: Option<String> = sqlx::query_scalar(
+        "SELECT next_attempt_at FROM ai_learning_job WHERE tenant_id = ? AND uuid = ?",
+    )
+    .bind(77_i64)
+    .bind("requeue-job-1")
+    .fetch_one(store.pool())
+    .await
+    .unwrap();
     assert!(
         next_attempt_at.is_some(),
         "a below-ceiling requeue must schedule a backoff window"
@@ -796,13 +808,14 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
         .unwrap()
         .unwrap();
     assert_eq!(terminal.state, "failed");
-    let next_attempt_after_dead: Option<String> =
-        sqlx::query_scalar("SELECT next_attempt_at FROM ai_learning_job WHERE tenant_id = ? AND uuid = ?")
-            .bind(77_i64)
-            .bind("requeue-job-1")
-            .fetch_one(store.pool())
-            .await
-            .unwrap();
+    let next_attempt_after_dead: Option<String> = sqlx::query_scalar(
+        "SELECT next_attempt_at FROM ai_learning_job WHERE tenant_id = ? AND uuid = ?",
+    )
+    .bind(77_i64)
+    .bind("requeue-job-1")
+    .fetch_one(store.pool())
+    .await
+    .unwrap();
     assert!(next_attempt_after_dead.is_none());
 }
 
@@ -856,13 +869,17 @@ async fn sqlite_update_eval_run_state_bumps_version_and_stays_fenced() {
         .await
         .unwrap();
     assert!(updated);
-    let version: i64 = sqlx::query_scalar("SELECT version FROM ai_eval_run WHERE tenant_id = ? AND uuid = ?")
-        .bind(77_i64)
-        .bind("601")
-        .fetch_one(store.pool())
-        .await
-        .unwrap();
-    assert_eq!(version, 1, "the terminal transition must charge version + 1");
+    let version: i64 =
+        sqlx::query_scalar("SELECT version FROM ai_eval_run WHERE tenant_id = ? AND uuid = ?")
+            .bind(77_i64)
+            .bind("601")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
+    assert_eq!(
+        version, 1,
+        "the terminal transition must charge version + 1"
+    );
 }
 
 /// C5: the extraction-to-candidate linkage persists so a candidate stays
@@ -881,12 +898,9 @@ async fn sqlite_candidate_persists_learning_job_linkage() {
     )
     .await
     .unwrap();
-    MemoryCandidateStorePort::create(
-        &store,
-        candidate_command(scope.clone(), "cand-unlinked"),
-    )
-    .await
-    .unwrap();
+    MemoryCandidateStorePort::create(&store, candidate_command(scope.clone(), "cand-unlinked"))
+        .await
+        .unwrap();
 
     let linked: Option<String> = sqlx::query_scalar(
         "SELECT learning_job_uuid FROM ai_candidate WHERE tenant_id = ? AND uuid = ?",
@@ -1634,14 +1648,13 @@ async fn sqlite_open_api_event_with_audit_commits_event_and_audit_rows_together(
         .unwrap()
         .expect("audited event row");
     assert_eq!(event.event_type, "memory.evidence.observed");
-    let audit_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ai_audit_log WHERE tenant_id = ? AND uuid = ?",
-    )
-    .bind(scope.tenant_id)
-    .bind("audited-event-audit")
-    .fetch_one(store.pool())
-    .await
-    .unwrap();
+    let audit_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ai_audit_log WHERE tenant_id = ? AND uuid = ?")
+            .bind(scope.tenant_id)
+            .bind("audited-event-audit")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
     assert_eq!(audit_count, 1);
 }
 
@@ -1679,7 +1692,10 @@ async fn sqlite_open_api_event_with_audit_rolls_back_event_when_audit_insert_fai
             "accepted",
         )
         .await;
-    assert!(result.is_err(), "a failed audit insert must fail the append");
+    assert!(
+        result.is_err(),
+        "a failed audit insert must fail the append"
+    );
 
     assert!(
         store
@@ -1745,14 +1761,13 @@ async fn sqlite_open_api_event_with_audit_replay_writes_only_the_owed_audit_line
             .await
             .unwrap();
     assert_eq!(event_count, 1);
-    let audit_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ai_audit_log WHERE tenant_id = ? AND uuid LIKE ?",
-    )
-    .bind(scope.tenant_id)
-    .bind("replayed-event-audit-%")
-    .fetch_one(store.pool())
-    .await
-    .unwrap();
+    let audit_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ai_audit_log WHERE tenant_id = ? AND uuid LIKE ?")
+            .bind(scope.tenant_id)
+            .bind("replayed-event-audit-%")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
     assert_eq!(audit_count, 2);
 
     // Same event id with a different payload is a conflict, not a replay: it
@@ -1765,15 +1780,17 @@ async fn sqlite_open_api_event_with_audit_replay_writes_only_the_owed_audit_line
     )
     .await
     .expect_err("conflicting replay must fail");
-    assert!(matches!(conflict, NativeSqlStoreError::EventConflict { .. }));
-    let audit_count_after_conflict: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ai_audit_log WHERE tenant_id = ? AND uuid = ?",
-    )
-    .bind(scope.tenant_id)
-    .bind("replayed-event-audit-3")
-    .fetch_one(store.pool())
-    .await
-    .unwrap();
+    assert!(matches!(
+        conflict,
+        NativeSqlStoreError::EventConflict { .. }
+    ));
+    let audit_count_after_conflict: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ai_audit_log WHERE tenant_id = ? AND uuid = ?")
+            .bind(scope.tenant_id)
+            .bind("replayed-event-audit-3")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
     assert_eq!(audit_count_after_conflict, 0);
 }
 
@@ -4644,7 +4661,10 @@ async fn sqlite_store_marks_outbox_failed_requeues_below_the_retry_ceiling() {
         .mark_outbox_failed(&scope, "out-fail-retry", "publisher-a", "lease-a", 3)
         .await
         .unwrap();
-    assert!(fenced.is_none(), "a stale lease must fence the failure mark");
+    assert!(
+        fenced.is_none(),
+        "a stale lease must fence the failure mark"
+    );
 }
 
 #[tokio::test]
@@ -6530,7 +6550,10 @@ async fn sqlite_forget_all_records_in_space_purges_soft_deleted_records_and_even
     }
 
     let stats = store.forget_all_records_in_space(&scope).await.unwrap();
-    assert_eq!(stats.deleted_records, 2, "soft-deleted records must be purged too");
+    assert_eq!(
+        stats.deleted_records, 2,
+        "soft-deleted records must be purged too"
+    );
     assert_eq!(stats.purged_events, 1);
 
     for (table, condition) in [
@@ -6589,14 +6612,13 @@ async fn sqlite_forget_all_records_in_space_sweeps_past_the_page_boundary() {
         "every record past the first page must be purged too"
     );
 
-    let remaining: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ai_record WHERE tenant_id = ? AND space_id = ?",
-    )
-    .bind(scope.tenant_id)
-    .bind(scope.space_id)
-    .fetch_one(store.pool())
-    .await
-    .unwrap();
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ai_record WHERE tenant_id = ? AND space_id = ?")
+            .bind(scope.tenant_id)
+            .bind(scope.space_id)
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
     assert_eq!(remaining, 0, "the space must be fully purged");
 }
 
@@ -6678,7 +6700,10 @@ async fn sqlite_store_retention_purges_terminal_and_derived_rows_only() {
     .unwrap();
 
     let purged_outbox = store.purge_terminal_outbox_events(0).await.unwrap();
-    assert_eq!(purged_outbox, 1, "only the terminal ancient event is purged");
+    assert_eq!(
+        purged_outbox, 1,
+        "only the terminal ancient event is purged"
+    );
     let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ai_outbox_event")
         .fetch_one(store.pool())
         .await
@@ -6885,12 +6910,11 @@ async fn sqlite_forget_matching_query_sweeps_past_one_keyset_page() {
         "matches beyond the first page must be swept by the advancing cursor"
     );
 
-    let remaining: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ai_record WHERE tenant_id = 1 AND space_id = 1",
-    )
-    .fetch_one(store.pool())
-    .await
-    .unwrap();
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ai_record WHERE tenant_id = 1 AND space_id = 1")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
     assert_eq!(
         remaining, 2,
         "records outside the LIKE match must survive the sweep"
@@ -7009,10 +7033,7 @@ async fn sqlite_commercial_list_page_sizes_are_clamped() {
 
     // page_size 0 used to produce LIMIT 1, which broke the continuation lookahead; the
     // clamp lifts it to a one-row page plus the sentinel row.
-    let zero_page = store
-        .list_subjects(1, None, None, None, 0)
-        .await
-        .unwrap();
+    let zero_page = store.list_subjects(1, None, None, None, 0).await.unwrap();
     assert_eq!(zero_page.len(), 2);
     // i32::MAX used to overflow `page_size + 1`; it must clamp to the crate-wide bound.
     let max_page = store
@@ -7362,8 +7383,13 @@ async fn sqlite_find_active_tenant_quota_policy_parses_and_fails_closed() {
             .expect("insert tenant quota policy");
     }
 
-    insert_quota_policy(&store, 9001, 61, r#"{"maxRecordsPerSpace": 5, "maxSpacesPerUser": 7}"#)
-        .await;
+    insert_quota_policy(
+        &store,
+        9001,
+        61,
+        r#"{"maxRecordsPerSpace": 5, "maxSpacesPerUser": 7}"#,
+    )
+    .await;
     insert_quota_policy(&store, 9002, 62, r#"{"maxRecordsPerSpace": 12345}"#).await;
     insert_quota_policy(&store, 9003, 63, "not-json").await;
     insert_quota_policy(&store, 9004, 64, r#"{"maxSpacesPerUser": 0}"#).await;
@@ -7376,10 +7402,7 @@ async fn sqlite_find_active_tenant_quota_policy_parses_and_fails_closed() {
         full.map(|policy| policy.max_records_per_space),
         Some(Some(5))
     );
-    assert_eq!(
-        full.map(|policy| policy.max_spaces_per_user),
-        Some(Some(7))
-    );
+    assert_eq!(full.map(|policy| policy.max_spaces_per_user), Some(Some(7)));
 
     let partial = store
         .find_active_tenant_quota_policy(62)

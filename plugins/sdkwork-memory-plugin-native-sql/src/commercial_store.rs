@@ -1088,10 +1088,7 @@ fn parse_tenant_quota_policy_json(
         }
     };
     Ok(TenantQuotaPolicyLimits {
-        max_records_per_space: positive_limit(
-            parsed.max_records_per_space,
-            "maxRecordsPerSpace",
-        )?,
+        max_records_per_space: positive_limit(parsed.max_records_per_space, "maxRecordsPerSpace")?,
         max_spaces_per_user: positive_limit(parsed.max_spaces_per_user, "maxSpacesPerUser")?,
     })
 }
