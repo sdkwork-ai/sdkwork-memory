@@ -1,50 +1,28 @@
-name: verify
+name: Verify Application
 
+# Thin verification entrypoint. Runner setup, dependency checkouts, toolchain
+# versions, and the install command come from the reusable SDKWork CI workflow
+# and `agent.workflow.json`; this file only selects the triggers and the gate
+# scripts. Never add inline setup, install, or gate commands here — declare them
+# in `agent.workflow.json` or the repository's package scripts instead.
 on:
   push:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
-      - name: Run SDKWork verify
-        shell: pwsh
-        run: pnpm verify
-
-  postgres-contract:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_USER: sdkwork_ai_test
-          POSTGRES_PASSWORD: memory
-          POSTGRES_DB: sdkwork_ai_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Run Postgres store contract tests
-        env:
-          SDKWORK_DATABASE_TEST_POSTGRES_URL: postgres://sdkwork_ai_test:memory@localhost:5432/sdkwork_ai_test
-        run: cargo test -p sdkwork-memory-plugin-native-sql postgres_store_contract -- --nocapture
+    uses: sdkwork-ai/sdkwork-github-workflow/.github/workflows/sdkwork-ci.yml@b0829529b9277a3da32b90c2d36ff34ff09fa832
+    with:
+      config_path: agent.workflow.json
+      scripts: verify
+      install_command: pnpm install --frozen-lockfile
+      os_matrix: '["ubuntu-24.04"]'
+      framework_ref: b0829529b9277a3da32b90c2d36ff34ff09fa832
+    secrets:
+      SDKWORK_RELEASE_TOKEN: ${{ secrets.SDKWORK_RELEASE_TOKEN }}
