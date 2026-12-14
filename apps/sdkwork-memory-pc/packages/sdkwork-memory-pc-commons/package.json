@@ -15,7 +15,6 @@
   "dependencies": {
     "@sdkwork/utils": "workspace:*",
     "lucide-react": "catalog:",
-    "react": "catalog:",
     "react-router-dom": "^7.14.0"
   },
   "sdkwork": {
@@ -24,5 +23,8 @@
     "capability": "commons",
     "surface": "pc-shared",
     "managedBy": "tools/materialize_memory_pc_packages.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

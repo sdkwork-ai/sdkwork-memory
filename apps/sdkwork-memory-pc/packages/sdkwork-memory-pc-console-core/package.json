@@ -38,8 +38,7 @@
   },
   "dependencies": {
     "@sdkwork/memory-app-sdk": "workspace:*",
-    "@sdkwork/memory-pc-commons": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/memory-pc-commons": "workspace:*"
   },
   "sdkwork": {
     "applicationCode": "memory",
@@ -47,5 +46,8 @@
     "capability": "console-core",
     "surface": "app-console",
     "managedBy": "tools/materialize_memory_pc_packages.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

@@ -20,7 +20,6 @@
     "@sdkwork/memory-pc-console-memory": "workspace:*",
     "@sdkwork/memory-pc-console-overview": "workspace:*",
     "@sdkwork/memory-pc-console-retrieval": "workspace:*",
-    "react": "catalog:",
     "react-router-dom": "^7.14.0"
   },
   "sdkwork": {
@@ -29,5 +28,8 @@
     "capability": "console-shell",
     "surface": "app-console",
     "managedBy": "tools/materialize_memory_pc_packages.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

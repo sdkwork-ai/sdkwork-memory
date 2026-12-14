@@ -39,8 +39,7 @@
   "dependencies": {
     "@sdkwork/memory-backend-sdk": "workspace:*",
     "@sdkwork/memory-pc-commons": "workspace:*",
-    "@sdkwork/sdk-common": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/sdk-common": "workspace:*"
   },
   "sdkwork": {
     "applicationCode": "memory",
@@ -48,5 +47,8 @@
     "capability": "admin-core",
     "surface": "backend-admin",
     "managedBy": "tools/materialize_memory_pc_packages.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

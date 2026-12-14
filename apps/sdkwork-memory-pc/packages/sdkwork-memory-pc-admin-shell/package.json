@@ -14,7 +14,6 @@
   "dependencies": {
     "@sdkwork/memory-pc-admin-core": "workspace:*",
     "@sdkwork/memory-pc-commons": "workspace:*",
-    "react": "catalog:",
     "react-router-dom": "^7.14.0"
   },
   "sdkwork": {
@@ -23,5 +22,8 @@
     "capability": "admin-shell",
     "surface": "backend-admin",
     "managedBy": "tools/materialize_memory_pc_packages.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }
