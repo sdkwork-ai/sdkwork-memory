@@ -75,6 +75,7 @@ fn memory_open_api_context_from_web_request(
     Some(MemoryOpenApiRequestContext {
         api_key_id: credential_id,
         tenant_id,
+        organization_id: sdkwork_utils_rust::organization_scope_id(principal.organization_id()),
         actor_id,
         elevated_tenant_access: false,
     })

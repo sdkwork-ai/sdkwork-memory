@@ -45,6 +45,7 @@ fn open_context() -> MemoryOpenApiRequestContext {
 fn backend_context() -> MemoryBackendRequestContext {
     MemoryBackendRequestContext {
         tenant_id: TENANT_ID,
+        organization_id: 0,
         operator_id: Some(ACTOR_ID),
     }
 }

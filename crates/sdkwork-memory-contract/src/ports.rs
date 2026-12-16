@@ -13,6 +13,7 @@ use crate::dto::{
 pub struct MemoryOpenApiRequestContext {
     pub api_key_id: String,
     pub tenant_id: u64,
+    pub organization_id: Option<u64>,
     pub actor_id: Option<u64>,
     /// Backend operators authorized at the router layer may access all tenant spaces.
     pub elevated_tenant_access: bool,
@@ -27,6 +28,7 @@ impl MemoryOpenApiRequestContext {
         Self {
             api_key_id: api_key_id.into(),
             tenant_id,
+            organization_id: None,
             actor_id,
             elevated_tenant_access: false,
         }
@@ -36,6 +38,7 @@ impl MemoryOpenApiRequestContext {
         Self {
             api_key_id: format!("backend-{}", operator_id.unwrap_or(0)),
             tenant_id,
+            organization_id: None,
             actor_id: operator_id,
             elevated_tenant_access: true,
         }
@@ -46,6 +49,7 @@ impl MemoryOpenApiRequestContext {
         Self {
             api_key_id: "background-job".to_string(),
             tenant_id,
+            organization_id: None,
             actor_id,
             elevated_tenant_access: false,
         }

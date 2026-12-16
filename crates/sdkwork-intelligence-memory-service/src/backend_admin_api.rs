@@ -620,6 +620,7 @@ impl OpenMemoryService {
         job.updated_at = finished_at;
         self.persist_governance_job(
             tenant_id,
+            context.organization_id as i64,
             context.operator_id,
             job_id,
             "index_rebuild_job",
@@ -1186,6 +1187,7 @@ impl OpenMemoryService {
         job.updated_at = finished_at;
         self.persist_governance_job(
             tenant_id,
+            context.organization_id as i64,
             context.operator_id,
             job_id,
             RT_CONSOLIDATION_JOB,
@@ -1248,6 +1250,7 @@ impl OpenMemoryService {
         job.updated_at = finished_at;
         self.persist_governance_job(
             tenant_id,
+            context.organization_id as i64,
             context.operator_id,
             job_id,
             RT_RETENTION_JOB,
@@ -1298,6 +1301,7 @@ impl OpenMemoryService {
         job.updated_at = finished_at;
         self.persist_governance_job(
             tenant_id,
+            context.organization_id as i64,
             context.operator_id,
             job_id,
             RT_MIGRATION_JOB,

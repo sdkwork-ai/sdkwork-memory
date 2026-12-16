@@ -41,8 +41,11 @@ fn memory_backend_context_from_web_request(
     let principal = context.principal.as_ref()?;
     let tenant_id = parse_principal_u64(principal.tenant_id())?;
     let operator_id = parse_principal_u64(principal.user_id());
+    let organization_id =
+        sdkwork_utils_rust::organization_scope_id(principal.organization_id()).unwrap_or(0);
     Some(MemoryBackendRequestContext {
         tenant_id,
+        organization_id,
         operator_id,
     })
 }

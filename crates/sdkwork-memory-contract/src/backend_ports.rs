@@ -21,6 +21,7 @@ use crate::space::{ListSpacesQuery, MemorySpace, MemorySpaceList, MemorySpaceReq
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryBackendRequestContext {
     pub tenant_id: u64,
+    pub organization_id: u64,
     pub operator_id: Option<u64>,
 }
 

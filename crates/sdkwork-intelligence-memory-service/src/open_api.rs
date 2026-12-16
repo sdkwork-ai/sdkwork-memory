@@ -540,6 +540,7 @@ impl OpenMemoryService {
                 .clone()
                 .unwrap_or_else(|| format!("app-{}", app.actor_id.unwrap_or(0))),
             tenant_id: app.tenant_id,
+            organization_id: app.organization_id,
             actor_id: app.actor_id,
             elevated_tenant_access: false,
         }
@@ -548,7 +549,13 @@ impl OpenMemoryService {
     pub fn to_open_context_backend(
         backend: &MemoryBackendRequestContext,
     ) -> MemoryOpenApiRequestContext {
-        MemoryOpenApiRequestContext::for_backend_surface(backend.tenant_id, backend.operator_id)
+        MemoryOpenApiRequestContext {
+            api_key_id: format!("backend-{}", backend.operator_id.unwrap_or(0)),
+            tenant_id: backend.tenant_id,
+            organization_id: Some(backend.organization_id),
+            actor_id: backend.operator_id,
+            elevated_tenant_access: true,
+        }
     }
 
     pub(crate) fn next_id(&self) -> MemoryServiceResult<u64> {
@@ -562,7 +569,7 @@ impl OpenMemoryService {
         Ok(MemoryScopeContext {
             tenant_id: platform::tenant_id_i64(context.tenant_id)?,
             space_id: platform::space_id_i64(space_id)?,
-            organization_id: None,
+            organization_id: context.organization_id.map(|value| value as i64),
             user_id: context.actor_id.map(|value| value as i64),
         })
     }

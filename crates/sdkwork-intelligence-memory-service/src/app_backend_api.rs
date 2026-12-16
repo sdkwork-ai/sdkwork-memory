@@ -79,7 +79,8 @@ impl OpenMemoryService {
             space_id: platform::non_negative_i64_as_u64(row.space_id, "spaceId")?,
             uuid: Some(row.uuid),
             tenant_id: platform::non_negative_i64_as_u64(row.tenant_id, "tenantId")?,
-            organization_id: None,
+            organization_id: (row.organization_id > 0)
+                .then_some(row.organization_id as u64),
             owner_subject_type: row.owner_subject_type,
             owner_subject_id: row.owner_subject_id,
             space_type: row.space_type,
@@ -250,11 +251,11 @@ impl OpenMemoryService {
             .ok_or_else(|| MemoryServiceError::not_found("habit not found"))
     }
 
-    pub(crate) fn governance_scope(tenant_id: i64) -> MemoryScopeContext {
+    pub(crate) fn governance_scope(tenant_id: i64, organization_id: i64) -> MemoryScopeContext {
         MemoryScopeContext {
             tenant_id,
             space_id: 1,
-            organization_id: None,
+            organization_id: (organization_id > 0).then_some(organization_id),
             user_id: None,
         }
     }
@@ -262,6 +263,7 @@ impl OpenMemoryService {
     pub(crate) async fn persist_governance_job<T: serde::Serialize>(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         actor_id: Option<u64>,
         job_id: u64,
         resource_type: &str,
@@ -271,6 +273,7 @@ impl OpenMemoryService {
         Self::persist_governance_job_row(
             self,
             tenant_id,
+            organization_id,
             actor_id,
             &job_id.to_string(),
             job_id,
@@ -293,6 +296,7 @@ impl OpenMemoryService {
     async fn persist_governance_job_row<T: serde::Serialize>(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         actor_id: Option<u64>,
         audit_id: &str,
         job_id: u64,
@@ -306,7 +310,7 @@ impl OpenMemoryService {
         })?;
         self.store
             .append_audit_with_metadata(
-                &Self::governance_scope(tenant_id),
+                &Self::governance_scope(tenant_id, organization_id),
                 audit_id,
                 action,
                 resource_type,
@@ -610,6 +614,7 @@ impl MemoryAppApi for OpenMemoryService {
                 page_size,
                 cursor_space_id,
                 actor_scope.as_deref(),
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
             )
             .await
             .map_err(OpenMemoryService::map_store_error)?;
@@ -871,6 +876,7 @@ impl MemoryAppApi for OpenMemoryService {
         };
         self.persist_governance_job_row(
             tenant_id,
+            context.organization_id.map(|value| value as i64).unwrap_or(0),
             context.actor_id,
             &format!("{job_id}:start"),
             job_id,
@@ -1017,6 +1023,7 @@ impl MemoryAppApi for OpenMemoryService {
         };
         self.persist_governance_job(
             tenant_id,
+            context.organization_id.map(|value| value as i64).unwrap_or(0),
             context.actor_id,
             job_id,
             "forget_job",
@@ -1248,6 +1255,7 @@ impl MemoryAppApi for OpenMemoryService {
             };
             self.persist_governance_job(
                 tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
                 context.actor_id,
                 job_id,
                 "export_job",
@@ -1300,6 +1308,7 @@ impl MemoryAppApi for OpenMemoryService {
         };
         self.persist_governance_job(
             tenant_id,
+            context.organization_id.map(|value| value as i64).unwrap_or(0),
             context.actor_id,
             job_id,
             "export_job",
@@ -1488,6 +1497,7 @@ impl MemoryAppApi for OpenMemoryService {
             self,
             MemoryBackendRequestContext {
                 tenant_id: context.tenant_id,
+                organization_id: context.organization_id.unwrap_or(0),
                 operator_id: context.actor_id,
             },
             candidate_id,
@@ -1522,6 +1532,7 @@ impl MemoryAppApi for OpenMemoryService {
             self,
             MemoryBackendRequestContext {
                 tenant_id: context.tenant_id,
+                organization_id: context.organization_id.unwrap_or(0),
                 operator_id: context.actor_id,
             },
             candidate_id,
@@ -1778,7 +1789,13 @@ impl MemoryBackendApi for OpenMemoryService {
             .await?;
         let rows = self
             .store
-            .list_spaces_for_tenant(tenant_id, page_size, cursor_space_id, None)
+            .list_spaces_for_tenant(
+                tenant_id,
+                page_size,
+                cursor_space_id,
+                None,
+                context.organization_id as i64,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let has_more = rows.len() > page_size as usize;
@@ -1804,7 +1821,7 @@ impl MemoryBackendApi for OpenMemoryService {
             MemoryAppRequestContext {
                 tenant_id: context.tenant_id,
                 actor_id: context.operator_id,
-                organization_id: None,
+                organization_id: Some(context.organization_id),
                 session_id: None,
             },
             space_id,
@@ -1823,7 +1840,7 @@ impl MemoryBackendApi for OpenMemoryService {
             MemoryAppRequestContext {
                 tenant_id: context.tenant_id,
                 actor_id: context.operator_id,
-                organization_id: None,
+                organization_id: Some(context.organization_id),
                 session_id: None,
             },
             space_id,
@@ -1966,7 +1983,7 @@ impl MemoryBackendApi for OpenMemoryService {
         let scope = MemoryScopeContext {
             tenant_id,
             space_id: existing.space_id,
-            organization_id: None,
+            organization_id: Some(context.organization_id as i64),
             user_id: context.operator_id.map(|value| value as i64),
         };
         let candidate = self
@@ -2033,7 +2050,7 @@ impl MemoryBackendApi for OpenMemoryService {
         let scope = MemoryScopeContext {
             tenant_id,
             space_id: existing.space_id,
-            organization_id: None,
+            organization_id: Some(context.organization_id as i64),
             user_id: context.operator_id.map(|value| value as i64),
         };
         // The typed review reason (falling back to the free-form reviewer

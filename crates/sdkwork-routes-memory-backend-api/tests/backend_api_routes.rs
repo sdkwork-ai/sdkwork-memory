@@ -10,6 +10,7 @@ use tower::util::ServiceExt;
 fn backend_context() -> MemoryBackendRequestContext {
     MemoryBackendRequestContext {
         tenant_id: 100_001,
+        organization_id: 0,
         operator_id: Some(9001),
     }
 }

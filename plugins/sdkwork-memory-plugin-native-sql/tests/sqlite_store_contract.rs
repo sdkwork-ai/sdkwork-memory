@@ -1088,7 +1088,7 @@ async fn sqlite_list_spaces_includes_binding_shared_spaces() {
     .unwrap();
 
     let actor_spaces = store
-        .list_spaces_for_tenant(1, 10, 0, Some("501"))
+        .list_spaces_for_tenant(1, 10, 0, Some("501"), 0)
         .await
         .unwrap();
     let shared_space_ids = actor_spaces
@@ -1105,7 +1105,7 @@ async fn sqlite_list_spaces_includes_binding_shared_spaces() {
     );
 
     let other_actor_spaces = store
-        .list_spaces_for_tenant(1, 10, 0, Some("404"))
+        .list_spaces_for_tenant(1, 10, 0, Some("404"), 0)
         .await
         .unwrap();
     assert!(
@@ -1114,7 +1114,7 @@ async fn sqlite_list_spaces_includes_binding_shared_spaces() {
     );
     // The unfiltered list keeps seeing every tenant-one space: the two seeded
     // contract spaces plus the two this test created.
-    let all_spaces = store.list_spaces_for_tenant(1, 10, 0, None).await.unwrap();
+    let all_spaces = store.list_spaces_for_tenant(1, 10, 0, None, 0).await.unwrap();
     assert_eq!(all_spaces.len(), 4);
 }
 
@@ -1210,7 +1210,7 @@ async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
     .unwrap();
 
     let actor_spaces = store
-        .list_spaces_for_tenant(1, 10, 0, Some("601"))
+        .list_spaces_for_tenant(1, 10, 0, Some("601"), 0)
         .await
         .unwrap();
     let listed = actor_spaces
@@ -5273,12 +5273,12 @@ async fn sqlite_store_lists_spaces_with_cursor_pagination() {
         .await
         .unwrap();
 
-    let first_page = store.list_spaces_for_tenant(1, 2, 0, None).await.unwrap();
+    let first_page = store.list_spaces_for_tenant(1, 2, 0, None, 0).await.unwrap();
     assert_eq!(first_page.len(), 3);
     let next_cursor = first_page[1].space_id;
 
     let second_page = store
-        .list_spaces_for_tenant(1, 2, next_cursor, None)
+        .list_spaces_for_tenant(1, 2, next_cursor, None, 0)
         .await
         .unwrap();
     assert_eq!(second_page.len(), 1);
@@ -5307,7 +5307,7 @@ async fn sqlite_store_lists_spaces_scoped_to_actor_owner() {
     }
 
     let scoped = store
-        .list_spaces_for_tenant(1, 10, 0, Some("2001"))
+        .list_spaces_for_tenant(1, 10, 0, Some("2001"), 0)
         .await
         .unwrap();
     assert_eq!(scoped.len(), 1);

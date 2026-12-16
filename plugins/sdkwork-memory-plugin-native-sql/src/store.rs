@@ -5340,6 +5340,7 @@ impl NativeSqlMemoryStore {
         page_size: i32,
         cursor_space_id: i64,
         actor_id: Option<&str>,
+        organization_id: i64,
     ) -> Result<Vec<NativeSqlMemorySpaceRow>, NativeSqlStoreError> {
         let page_size = clamp_list_page_size(page_size);
         let rows = if let Some(actor_id) = actor_id {
@@ -5355,10 +5356,10 @@ impl NativeSqlMemoryStore {
             // as owned ones.
             sqlx::query(
                 r#"
-                SELECT id, uuid, tenant_id, owner_subject_type, owner_subject_id, space_type,
+                SELECT id, uuid, tenant_id, organization_id, owner_subject_type, owner_subject_id, space_type,
                        display_name, default_scope, lifecycle_status, created_at, updated_at, version
                 FROM ai_space
-                WHERE tenant_id = ?
+                WHERE tenant_id = ? AND organization_id = ?
                   AND id > ?
                   AND lifecycle_status <> 'deleted'
                   AND (
@@ -5386,6 +5387,7 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor_space_id)
             .bind(actor_id)
             .bind(actor_id)
@@ -5397,15 +5399,17 @@ impl NativeSqlMemoryStore {
         } else {
             sqlx::query(
                 r#"
-                SELECT id, uuid, tenant_id, owner_subject_type, owner_subject_id, space_type,
+                SELECT id, uuid, tenant_id, organization_id, owner_subject_type, owner_subject_id, space_type,
                        display_name, default_scope, lifecycle_status, created_at, updated_at, version
                 FROM ai_space
-                WHERE tenant_id = ? AND id > ? AND lifecycle_status <> 'deleted'
+                WHERE tenant_id = ? AND organization_id = ?
+                  AND id > ? AND lifecycle_status <> 'deleted'
                 ORDER BY id ASC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor_space_id)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5454,7 +5458,7 @@ impl NativeSqlMemoryStore {
     ) -> Result<Option<NativeSqlMemorySpaceRow>, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
-            SELECT id, uuid, tenant_id, owner_subject_type, owner_subject_id, space_type,
+            SELECT id, uuid, tenant_id, organization_id, owner_subject_type, owner_subject_id, space_type,
                    display_name, default_scope, lifecycle_status, created_at, updated_at, version
             FROM ai_space
             WHERE tenant_id = ? AND id = ?
@@ -6934,6 +6938,7 @@ pub struct NativeSqlMemorySpaceRow {
     pub space_id: i64,
     pub uuid: String,
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub owner_subject_type: String,
     pub owner_subject_id: String,
     pub space_type: String,
@@ -7083,6 +7088,7 @@ fn space_row_from_sql(row: AnyRow) -> NativeSqlMemorySpaceRow {
         space_id: row.get("id"),
         uuid: row.get("uuid"),
         tenant_id: row.get("tenant_id"),
+        organization_id: row.get("organization_id"),
         owner_subject_type: row.get("owner_subject_type"),
         owner_subject_id: row.get("owner_subject_id"),
         space_type: row.get("space_type"),

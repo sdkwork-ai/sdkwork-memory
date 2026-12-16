@@ -3555,6 +3555,7 @@ dependencies = [
  "sdkwork-memory-plugin-native-sql",
  "sdkwork-memory-test-support",
  "sdkwork-routes-memory-support",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
  "serde",
