@@ -33,4 +33,5 @@ futures = "0.3"
 
 [dev-dependencies]
 tokio.workspace = true
+sdkwork-memory-plugin-native-sql = { workspace = true, features = ["sqlite"] }
 sdkwork-memory-plugin-reference-profiles.workspace = true
