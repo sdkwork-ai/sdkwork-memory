@@ -444,6 +444,7 @@ impl NativeSqlMemoryStore {
         page_size: i32,
     ) -> Result<Vec<NativeSqlSubjectRow>, NativeSqlStoreError> {
         let limit = clamp_list_page_size(page_size) + 1;
+        let cursor = cursor.unwrap_or("");
         let rows = sqlx::query(
             r#"
             SELECT id, uuid, tenant_id, organization_id, subject_type, subject_ref,
@@ -454,8 +455,15 @@ impl NativeSqlMemoryStore {
               AND deleted_at IS NULL
               AND (? IS NULL OR subject_type = ?)
               AND (? IS NULL OR status = ?)
-              AND (? IS NULL OR uuid > ?)
-            ORDER BY uuid ASC
+              AND (
+                ? = ''
+                OR (created_at, id) < (
+                  SELECT s2.created_at, s2.id
+                  FROM ai_subject s2
+                  WHERE s2.tenant_id = ? AND s2.uuid = ? LIMIT 1
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -465,6 +473,7 @@ impl NativeSqlMemoryStore {
         .bind(status)
         .bind(status)
         .bind(cursor)
+        .bind(tenant_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -615,6 +624,7 @@ impl NativeSqlMemoryStore {
         page_size: i32,
     ) -> Result<Vec<NativeSqlBindingRow>, NativeSqlStoreError> {
         let limit = clamp_list_page_size(page_size) + 1;
+        let cursor = cursor.unwrap_or("");
         let rows = sqlx::query(
             r#"
             SELECT id, uuid, tenant_id, space_id, binding_kind, binding_role,
@@ -629,8 +639,15 @@ impl NativeSqlMemoryStore {
               AND (? IS NULL OR target_space_id = ?)
               AND (? IS NULL OR binding_kind = ?)
               AND (? IS NULL OR status = ?)
-              AND (? IS NULL OR uuid > ?)
-            ORDER BY uuid ASC
+              AND (
+                ? = ''
+                OR (created_at, id) < (
+                  SELECT b2.created_at, b2.id
+                  FROM ai_memory_binding b2
+                  WHERE b2.tenant_id = ? AND b2.uuid = ? LIMIT 1
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -646,6 +663,7 @@ impl NativeSqlMemoryStore {
         .bind(status)
         .bind(status)
         .bind(cursor)
+        .bind(tenant_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -807,6 +825,7 @@ impl NativeSqlMemoryStore {
         page_size: i32,
     ) -> Result<Vec<NativeSqlCapabilityBindingRow>, NativeSqlStoreError> {
         let limit = clamp_list_page_size(page_size) + 1;
+        let cursor = cursor.unwrap_or("");
         let rows = sqlx::query(
             r#"
             SELECT id, uuid, tenant_id, capability_code, target_type, target_id,
@@ -819,8 +838,15 @@ impl NativeSqlMemoryStore {
               AND (? IS NULL OR target_type = ?)
               AND (? IS NULL OR target_id = ?)
               AND (? IS NULL OR status = ?)
-              AND (? IS NULL OR uuid > ?)
-            ORDER BY uuid ASC
+              AND (
+                ? = ''
+                OR (created_at, id) < (
+                  SELECT cb2.created_at, cb2.id
+                  FROM ai_capability_binding cb2
+                  WHERE cb2.tenant_id = ? AND cb2.uuid = ? LIMIT 1
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -834,6 +860,7 @@ impl NativeSqlMemoryStore {
         .bind(status)
         .bind(status)
         .bind(cursor)
+        .bind(tenant_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())

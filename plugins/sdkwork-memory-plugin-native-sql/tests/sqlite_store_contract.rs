@@ -139,12 +139,14 @@ async fn sqlite_provider_health_scan_uses_stable_bounded_keyset_pages() {
         .await
         .expect("first provider binding page");
     assert_eq!(first_binding_page.len(), 3);
+    assert_eq!(first_binding_page[0].binding_uuid, "binding-10-3");
+    assert_eq!(first_binding_page[1].binding_uuid, "binding-10-2");
     let second_binding_page = store
         .list_mem_provider_bindings_for_tenant(10, 2, Some(&first_binding_page[1].binding_uuid))
         .await
         .expect("second provider binding page");
     assert_eq!(second_binding_page.len(), 1);
-    assert_eq!(second_binding_page[0].binding_uuid, "binding-10-3");
+    assert_eq!(second_binding_page[0].binding_uuid, "binding-10-1");
 }
 
 #[tokio::test]
@@ -979,7 +981,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
         .unwrap();
     assert_eq!(fresh_first_page.len(), 2);
 
-    // ASC keyset list: eval runs oldest-first.
+    // DESC keyset list: eval runs newest-first.
     for eval_run_uuid in ["eval-cursor-1", "eval-cursor-2", "eval-cursor-3"] {
         store
             .insert_mem_eval_run_request(InsertMemoryEvalRunCommand {
@@ -1012,7 +1014,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
         .unwrap();
     assert!(
         purged_eval_page.is_empty(),
-        "a purged ASC cursor row must end the window (empty page) instead of restarting the list"
+        "a purged DESC cursor row must end the window (empty page) instead of restarting the list"
     );
     let fresh_eval_first_page = store
         .list_mem_eval_runs_for_tenant(1, 2, None)
@@ -5107,12 +5109,28 @@ async fn sqlite_store_lists_candidates_with_cursor_pagination() {
             .await
             .unwrap();
     }
+    // Make created_at, not the internal row id, decide newest-first order.
+    for (candidate_id, created_at) in [
+        ("cand-a", "2026-01-03T00:00:00.000Z"),
+        ("cand-b", "2026-01-02T00:00:00.000Z"),
+        ("cand-c", "2026-01-01T00:00:00.000Z"),
+    ] {
+        sqlx::query("UPDATE ai_candidate SET created_at = ? WHERE tenant_id = ? AND uuid = ?")
+            .bind(created_at)
+            .bind(1_i64)
+            .bind(candidate_id)
+            .execute(store.pool())
+            .await
+            .unwrap();
+    }
 
     let first_page = store
         .list_candidates_for_tenant(1, Some(1), 2, None)
         .await
         .unwrap();
     assert_eq!(first_page.len(), 3);
+    assert_eq!(first_page[0].candidate_id, "cand-a");
+    assert_eq!(first_page[1].candidate_id, "cand-b");
     let next_cursor = first_page[1].candidate_id.clone();
 
     let second_page = store
@@ -5121,6 +5139,122 @@ async fn sqlite_store_lists_candidates_with_cursor_pagination() {
         .unwrap();
     assert_eq!(second_page.len(), 1);
     assert_eq!(second_page[0].candidate_id, "cand-c");
+}
+
+#[tokio::test]
+async fn sqlite_store_lists_memories_newest_first_with_cursor_pagination() {
+    let store = new_contract_store().await;
+    let scope = MemoryScopeContext::for_test(1, 1);
+    for (memory_id, created_at) in [
+        ("rec-order-old", "2026-01-01T00:00:00.000Z"),
+        ("rec-order-mid", "2026-01-02T00:00:00.000Z"),
+        ("rec-order-new", "2026-01-03T00:00:00.000Z"),
+    ] {
+        MemoryRecordStorePort::create_canonical_atomic(
+            &store,
+            CreateCanonicalMemoryCommand {
+                scope: scope.clone(),
+                memory_id: memory_id.to_string(),
+                scope_label: "user".to_string(),
+                memory_type: "semantic".to_string(),
+                subject: Some("account".to_string()),
+                predicate: Some("prefers".to_string()),
+                object_text: format!("order probe {memory_id}"),
+                canonical_text: format!("Order probe {memory_id}"),
+                sensitivity_level: "internal".to_string(),
+                expires_at: None,
+                journal: mutation_journal(memory_id, &format!("{memory_id}-created")),
+                metadata_json: None,
+            },
+        )
+        .await
+        .unwrap();
+        sqlx::query("UPDATE ai_record SET created_at = ? WHERE tenant_id = ? AND uuid = ?")
+            .bind(created_at)
+            .bind(1_i64)
+            .bind(memory_id)
+            .execute(store.pool())
+            .await
+            .unwrap();
+    }
+
+    let first_page = store
+        .list_record_details(&scope, None, 2, None, SENSITIVITY_READ_OWNER, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        first_page
+            .iter()
+            .map(|row| row.memory_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["rec-order-new", "rec-order-mid", "rec-order-old"]
+    );
+
+    let next_cursor = first_page[1].memory_id.clone();
+    let second_page = store
+        .list_record_details(
+            &scope,
+            None,
+            2,
+            Some(next_cursor.as_str()),
+            SENSITIVITY_READ_OWNER,
+            false,
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_page.len(), 1);
+    assert_eq!(second_page[0].memory_id, "rec-order-old");
+}
+
+#[tokio::test]
+async fn sqlite_store_lists_events_newest_first_with_cursor_pagination() {
+    let store = new_contract_store().await;
+    let scope = MemoryScopeContext::for_test(1, 1);
+    for (event_id, created_at) in [
+        ("event-order-old", "2026-01-01T00:00:00.000Z"),
+        ("event-order-mid", "2026-01-02T00:00:00.000Z"),
+        ("event-order-new", "2026-01-03T00:00:00.000Z"),
+    ] {
+        store
+            .append_open_api_event(
+                &scope,
+                event_id,
+                "memory.evidence.observed",
+                "contract_test",
+                "2026-07-20T00:00:00Z",
+                &serde_json::json!({ "content": event_id }),
+                "internal",
+            )
+            .await
+            .unwrap();
+        sqlx::query("UPDATE ai_event SET created_at = ? WHERE tenant_id = ? AND uuid = ?")
+            .bind(created_at)
+            .bind(1_i64)
+            .bind(event_id)
+            .execute(store.pool())
+            .await
+            .unwrap();
+    }
+
+    let first_page = store
+        .list_open_api_events_for_tenant(1, Some(1), 2, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        first_page
+            .iter()
+            .map(|row| row.event_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["event-order-new", "event-order-mid", "event-order-old"]
+    );
+
+    let next_cursor = first_page[1].event_id.clone();
+    let second_page = store
+        .list_open_api_events_for_tenant(1, Some(1), 2, Some(next_cursor.as_str()))
+        .await
+        .unwrap();
+    assert_eq!(second_page.len(), 1);
+    assert_eq!(second_page[0].event_id, "event-order-old");
 }
 
 #[tokio::test]
@@ -5273,8 +5407,25 @@ async fn sqlite_store_lists_spaces_with_cursor_pagination() {
         .await
         .unwrap();
 
+    // Make created_at, not the internal row id, decide newest-first order.
+    for (space_id, created_at) in [
+        (1_i64, "2026-01-03T00:00:00.000Z"),
+        (10_i64, "2026-01-02T00:00:00.000Z"),
+        (2_i64, "2026-01-01T00:00:00.000Z"),
+    ] {
+        sqlx::query("UPDATE ai_space SET created_at = ? WHERE tenant_id = ? AND id = ?")
+            .bind(created_at)
+            .bind(1_i64)
+            .bind(space_id)
+            .execute(store.pool())
+            .await
+            .unwrap();
+    }
+
     let first_page = store.list_spaces_for_tenant(1, 2, 0, None, 0).await.unwrap();
     assert_eq!(first_page.len(), 3);
+    assert_eq!(first_page[0].space_id, 1);
+    assert_eq!(first_page[1].space_id, 10);
     let next_cursor = first_page[1].space_id;
 
     let second_page = store
@@ -5282,7 +5433,7 @@ async fn sqlite_store_lists_spaces_with_cursor_pagination() {
         .await
         .unwrap();
     assert_eq!(second_page.len(), 1);
-    assert_eq!(second_page[0].space_id, 10);
+    assert_eq!(second_page[0].space_id, 2);
 }
 
 #[tokio::test]

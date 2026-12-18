@@ -433,9 +433,16 @@ impl NativeSqlMemoryStore {
               AND (? IS NULL OR space_id = ?)
               AND (? IS NULL OR entity_type = ?)
               AND (? = 'all' OR status = ?)
-              AND uuid > ?
+              AND (
+                ? = ''
+                OR (e.created_at, e.id) < (
+                  SELECT e2.created_at, e2.id
+                  FROM ai_entity e2
+                  WHERE e2.tenant_id = e.tenant_id AND e2.uuid = ?
+                )
+              )
               {sensitivity_sql}
-            ORDER BY uuid ASC
+            ORDER BY e.created_at DESC, e.id DESC
             LIMIT ?
             "#
         );
@@ -447,6 +454,7 @@ impl NativeSqlMemoryStore {
             .bind(entity_type)
             .bind(status_filter)
             .bind(status_filter)
+            .bind(cursor)
             .bind(cursor)
             .bind(sensitivity_read_scope)
             .bind(sensitivity_read_scope)
@@ -678,8 +686,16 @@ impl NativeSqlMemoryStore {
               AND (? IS NULL OR edge.space_id = ?)
               AND (? IS NULL OR edge.relation_type = ?)
               AND (? IS NULL OR source_entity.uuid = ?)
-              AND edge.uuid > ?
-            ORDER BY edge.uuid ASC
+              AND (
+                ? = ''
+                OR (edge.created_at, edge.id) < (
+                  SELECT cursor_edge.created_at, cursor_edge.id
+                  FROM ai_edge cursor_edge
+                  WHERE cursor_edge.tenant_id = edge.tenant_id
+                    AND cursor_edge.uuid = ?
+                )
+              )
+            ORDER BY edge.created_at DESC, edge.id DESC
             LIMIT ?
             "#,
         )
@@ -690,6 +706,7 @@ impl NativeSqlMemoryStore {
         .bind(relation_type)
         .bind(source_entity_uuid)
         .bind(source_entity_uuid)
+        .bind(cursor)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())

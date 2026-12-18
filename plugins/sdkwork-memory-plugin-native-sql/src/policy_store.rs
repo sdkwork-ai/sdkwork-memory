@@ -378,8 +378,15 @@ impl NativeSqlMemoryStore {
               AND status <> 'deleted'
               AND (? IS NULL OR policy_type = ?)
               AND (? IS NULL OR scope = ?)
-              AND uuid > ?
-            ORDER BY uuid ASC
+              AND (
+                ? = ''
+                OR (created_at, id) < (
+                  SELECT p2.created_at, p2.id
+                  FROM ai_policy p2
+                  WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -388,6 +395,8 @@ impl NativeSqlMemoryStore {
         .bind(policy_type)
         .bind(scope)
         .bind(scope)
+        .bind(cursor)
+        .bind(tenant_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -558,8 +567,16 @@ impl NativeSqlMemoryStore {
               AND (? IS NULL OR assignment.target_type = ?)
               AND (? IS NULL OR assignment.target_id = ?)
               AND (? IS NULL OR policy.uuid = ?)
-              AND assignment.uuid > ?
-            ORDER BY assignment.uuid ASC
+              AND (
+                ? = ''
+                OR (assignment.created_at, assignment.id) < (
+                  SELECT cursor_assignment.created_at, cursor_assignment.id
+                  FROM ai_policy_assignment cursor_assignment
+                  WHERE cursor_assignment.tenant_id = assignment.tenant_id
+                    AND cursor_assignment.uuid = ?
+                )
+              )
+            ORDER BY assignment.created_at DESC, assignment.id DESC
             LIMIT ?
             "#,
         )
@@ -570,6 +587,7 @@ impl NativeSqlMemoryStore {
         .bind(target_id)
         .bind(policy_uuid)
         .bind(policy_uuid)
+        .bind(cursor)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())

@@ -1332,9 +1332,17 @@ impl NativeSqlMemoryStore {
                 WHERE r.tenant_id = ?
                   {space_predicate}
                   AND r.status <> 'deleted'
-                  AND r.uuid > ?
+                  AND (
+                    ? = ''
+                    OR (r.created_at, r.id) < (
+                      SELECT cursor_row.created_at, cursor_row.id
+                      FROM ai_record cursor_row
+                      WHERE cursor_row.tenant_id = r.tenant_id
+                        AND cursor_row.uuid = ?
+                    )
+                  )
                 {RECORD_SENSITIVITY_FILTER_SQL}{expiration_predicate}
-                ORDER BY r.uuid ASC
+                ORDER BY r.created_at DESC, r.id DESC
                 LIMIT ?
                 "#
             ))
@@ -1343,6 +1351,7 @@ impl NativeSqlMemoryStore {
                 builder = builder.bind(space_id);
             }
             builder = builder
+                .bind(cursor)
                 .bind(cursor)
                 .bind(sensitivity_read_scope)
                 .bind(sensitivity_read_scope);
@@ -1381,12 +1390,20 @@ impl NativeSqlMemoryStore {
                 WHERE r.tenant_id = ?
                   {space_predicate}
                   AND r.status <> 'deleted'
-                  AND r.uuid > ?
+                  AND (
+                    ? = ''
+                    OR (r.created_at, r.id) < (
+                      SELECT cursor_row.created_at, cursor_row.id
+                      FROM ai_record cursor_row
+                      WHERE cursor_row.tenant_id = r.tenant_id
+                        AND cursor_row.uuid = ?
+                    )
+                  )
                   AND (lower(r.canonical_text) LIKE lower(?) ESCAPE '\'
                        OR lower(r.object_text) LIKE lower(?) ESCAPE '\'
                        OR lower(COALESCE(r.subject, '')) LIKE lower(?) ESCAPE '\')
                 {RECORD_SENSITIVITY_FILTER_SQL}{expiration_predicate}
-                ORDER BY r.uuid ASC
+                ORDER BY r.created_at DESC, r.id DESC
                 LIMIT ?
                 "#,
             ))
@@ -1395,6 +1412,7 @@ impl NativeSqlMemoryStore {
                 builder = builder.bind(space_id);
             }
             builder = builder
+                .bind(cursor)
                 .bind(cursor)
                 .bind(&pattern)
                 .bind(&pattern)
@@ -3180,14 +3198,14 @@ impl NativeSqlMemoryStore {
               AND (? IS NULL OR actor_id = ?)
               AND (
                 ? = ''
-                OR current.id < COALESCE((
-                  SELECT cursor_row.id
+                OR (current.created_at, current.id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
                   FROM ai_audit_log AS cursor_row
                   WHERE cursor_row.tenant_id = current.tenant_id
                     AND cursor_row.uuid = ?
-                ), 0)
+                )
               )
-            ORDER BY current.id DESC
+            ORDER BY current.created_at DESC, current.id DESC
             LIMIT ?
             "#,
         )
@@ -5151,12 +5169,14 @@ impl NativeSqlMemoryStore {
                   AND (
                     ? = ''
                     -- a purged cursor row ends the window (fail-closed)
-                    OR id < COALESCE(
-                      (SELECT id FROM ai_retrieval_trace t2 WHERE t2.tenant_id = ? AND t2.uuid = ? LIMIT 1),
-                      0
+                    OR (created_at, id) < (
+                      SELECT t2.created_at, t2.id
+                      FROM ai_retrieval_trace t2
+                      WHERE t2.tenant_id = ? AND t2.uuid = ?
+                      LIMIT 1
                     )
                   )
-                ORDER BY id DESC
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
@@ -5177,12 +5197,14 @@ impl NativeSqlMemoryStore {
                   AND (
                     ? = ''
                     -- a purged cursor row ends the window (fail-closed)
-                    OR id < COALESCE(
-                      (SELECT id FROM ai_retrieval_trace t2 WHERE t2.tenant_id = ? AND t2.uuid = ? LIMIT 1),
-                      0
+                    OR (created_at, id) < (
+                      SELECT t2.created_at, t2.id
+                      FROM ai_retrieval_trace t2
+                      WHERE t2.tenant_id = ? AND t2.uuid = ?
+                      LIMIT 1
                     )
                   )
-                ORDER BY id DESC
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
@@ -5360,7 +5382,16 @@ impl NativeSqlMemoryStore {
                        display_name, default_scope, lifecycle_status, created_at, updated_at, version
                 FROM ai_space
                 WHERE tenant_id = ? AND organization_id = ?
-                  AND id > ?
+                  AND (
+                    ? = 0
+                    OR (created_at, id) < (
+                      SELECT cursor_space.created_at, cursor_space.id
+                      FROM ai_space cursor_space
+                      WHERE cursor_space.tenant_id = ai_space.tenant_id
+                        AND cursor_space.organization_id = ai_space.organization_id
+                        AND cursor_space.id = ?
+                    )
+                  )
                   AND lifecycle_status <> 'deleted'
                   AND (
                     (owner_subject_type = 'user' AND owner_subject_id = ?)
@@ -5382,12 +5413,13 @@ impl NativeSqlMemoryStore {
                         AND (b.valid_to IS NULL OR b.valid_to >= ?)
                     )
                   )
-                ORDER BY id ASC
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
             .bind(organization_id)
+            .bind(cursor_space_id)
             .bind(cursor_space_id)
             .bind(actor_id)
             .bind(actor_id)
@@ -5403,13 +5435,24 @@ impl NativeSqlMemoryStore {
                        display_name, default_scope, lifecycle_status, created_at, updated_at, version
                 FROM ai_space
                 WHERE tenant_id = ? AND organization_id = ?
-                  AND id > ? AND lifecycle_status <> 'deleted'
-                ORDER BY id ASC
+                  AND (
+                    ? = 0
+                    OR (created_at, id) < (
+                      SELECT cursor_space.created_at, cursor_space.id
+                      FROM ai_space cursor_space
+                      WHERE cursor_space.tenant_id = ai_space.tenant_id
+                        AND cursor_space.organization_id = ai_space.organization_id
+                        AND cursor_space.id = ?
+                    )
+                  )
+                  AND lifecycle_status <> 'deleted'
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
             .bind(organization_id)
+            .bind(cursor_space_id)
             .bind(cursor_space_id)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5558,13 +5601,23 @@ impl NativeSqlMemoryStore {
                 r#"
                 SELECT uuid, space_id, user_id, actor_type, actor_id, event_type, source_type, event_time, payload_json, payload_hash, ingestion_status, created_at
                 FROM ai_event
-                WHERE tenant_id = ? AND space_id = ? AND uuid > ?
-                ORDER BY uuid ASC
+                WHERE tenant_id = ? AND space_id = ?
+                  AND (
+                    ? = ''
+                    OR (created_at, id) < (
+                      SELECT cursor_event.created_at, cursor_event.id
+                      FROM ai_event cursor_event
+                      WHERE cursor_event.tenant_id = ai_event.tenant_id
+                        AND cursor_event.uuid = ?
+                    )
+                  )
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
             .bind(space_id)
+            .bind(cursor)
             .bind(cursor)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5574,12 +5627,22 @@ impl NativeSqlMemoryStore {
                 r#"
                 SELECT uuid, space_id, user_id, actor_type, actor_id, event_type, source_type, event_time, payload_json, payload_hash, ingestion_status, created_at
                 FROM ai_event
-                WHERE tenant_id = ? AND uuid > ?
-                ORDER BY uuid ASC
+                WHERE tenant_id = ?
+                  AND (
+                    ? = ''
+                    OR (created_at, id) < (
+                      SELECT cursor_event.created_at, cursor_event.id
+                      FROM ai_event cursor_event
+                      WHERE cursor_event.tenant_id = ai_event.tenant_id
+                        AND cursor_event.uuid = ?
+                    )
+                  )
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
+            .bind(cursor)
             .bind(cursor)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5623,13 +5686,23 @@ impl NativeSqlMemoryStore {
                 SELECT uuid, space_id, candidate_type, memory_type, proposed_text, confidence,
                        decision_state, created_at, updated_at
                 FROM ai_candidate
-                WHERE tenant_id = ? AND space_id = ? AND uuid > ?
-                ORDER BY uuid ASC
+                WHERE tenant_id = ? AND space_id = ?
+                  AND (
+                    ? = ''
+                    OR (created_at, id) < (
+                      SELECT cursor_candidate.created_at, cursor_candidate.id
+                      FROM ai_candidate cursor_candidate
+                      WHERE cursor_candidate.tenant_id = ai_candidate.tenant_id
+                        AND cursor_candidate.uuid = ?
+                    )
+                  )
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
             .bind(space_id)
+            .bind(cursor)
             .bind(cursor)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5640,12 +5713,22 @@ impl NativeSqlMemoryStore {
                 SELECT uuid, space_id, candidate_type, memory_type, proposed_text, confidence,
                        decision_state, created_at, updated_at
                 FROM ai_candidate
-                WHERE tenant_id = ? AND uuid > ?
-                ORDER BY uuid ASC
+                WHERE tenant_id = ?
+                  AND (
+                    ? = ''
+                    OR (created_at, id) < (
+                      SELECT cursor_candidate.created_at, cursor_candidate.id
+                      FROM ai_candidate cursor_candidate
+                      WHERE cursor_candidate.tenant_id = ai_candidate.tenant_id
+                        AND cursor_candidate.uuid = ?
+                    )
+                  )
+                ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 "#,
             )
             .bind(tenant_id)
+            .bind(cursor)
             .bind(cursor)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -6051,14 +6134,23 @@ impl NativeSqlMemoryStore {
             FROM ai_audit_log
             WHERE tenant_id = ?
               AND (? IS NULL OR action = ?)
-              AND uuid > ?
-            ORDER BY uuid ASC
+              AND (
+                ? = ''
+                OR (created_at, id) < (
+                  SELECT cursor_log.created_at, cursor_log.id
+                  FROM ai_audit_log cursor_log
+                  WHERE cursor_log.tenant_id = ai_audit_log.tenant_id
+                    AND cursor_log.uuid = ?
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
         .bind(tenant_id)
         .bind(action)
         .bind(action)
+        .bind(cursor)
         .bind(cursor)
         .bind(page_size + 1)
         .fetch_all(&self.pool)

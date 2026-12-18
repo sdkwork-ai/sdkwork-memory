@@ -289,12 +289,13 @@ impl NativeSqlMemoryStore {
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
-                OR id > COALESCE(
-                  (SELECT id FROM ai_index i2 WHERE i2.tenant_id = ? AND i2.uuid = ? LIMIT 1),
-                  9223372036854775807
+                OR (created_at, id) < (
+                  SELECT i2.created_at, i2.id
+                  FROM ai_index i2
+                  WHERE i2.tenant_id = ? AND i2.uuid = ? LIMIT 1
                 )
               )
-            ORDER BY id ASC
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -487,12 +488,13 @@ impl NativeSqlMemoryStore {
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
-                OR id > COALESCE(
-                  (SELECT id FROM ai_retrieval_profile p2 WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1),
-                  9223372036854775807
+                OR (created_at, id) < (
+                  SELECT p2.created_at, p2.id
+                  FROM ai_retrieval_profile p2
+                  WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1
                 )
               )
-            ORDER BY id ASC
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -719,12 +721,13 @@ impl NativeSqlMemoryStore {
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
-                OR id > COALESCE(
-                  (SELECT id FROM ai_implementation_profile p2 WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1),
-                  9223372036854775807
+                OR (created_at, id) < (
+                  SELECT p2.created_at, p2.id
+                  FROM ai_implementation_profile p2
+                  WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1
                 )
               )
-            ORDER BY id ASC
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -1045,12 +1048,13 @@ impl NativeSqlMemoryStore {
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
-                OR id > COALESCE(
-                  (SELECT id FROM ai_provider_binding b2 WHERE b2.tenant_id = ? AND b2.uuid = ? LIMIT 1),
-                  9223372036854775807
+                OR (created_at, id) < (
+                  SELECT b2.created_at, b2.id
+                  FROM ai_provider_binding b2
+                  WHERE b2.tenant_id = ? AND b2.uuid = ? LIMIT 1
                 )
               )
-            ORDER BY id ASC
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
@@ -1237,12 +1241,13 @@ impl NativeSqlMemoryStore {
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
-                OR id > COALESCE(
-                  (SELECT id FROM ai_eval_run r2 WHERE r2.tenant_id = ? AND r2.uuid = ? LIMIT 1),
-                  9223372036854775807
+                OR (created_at, id) < (
+                  SELECT r2.created_at, r2.id
+                  FROM ai_eval_run r2
+                  WHERE r2.tenant_id = ? AND r2.uuid = ? LIMIT 1
                 )
               )
-            ORDER BY id ASC
+            ORDER BY created_at DESC, id DESC
             LIMIT ?
             "#,
         )
