@@ -140,6 +140,17 @@ impl MemoryServiceError {
         }
     }
 
+    /// The operation is bound to one non-zero organization and the caller is a
+    /// tenant-level login (or names a different organization). Rendered as HTTP
+    /// 403 with platform code 40304.
+    pub fn organization_context_required(detail: impl Into<String>) -> Self {
+        Self {
+            kind: MemoryServiceErrorKind::Forbidden,
+            code: "organization_context_required".to_string(),
+            detail: detail.into(),
+        }
+    }
+
     pub fn quota_exceeded(detail: impl Into<String>) -> Self {
         Self {
             kind: MemoryServiceErrorKind::QuotaExceeded,

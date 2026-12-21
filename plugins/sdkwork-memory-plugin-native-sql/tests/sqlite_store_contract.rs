@@ -1132,8 +1132,8 @@ async fn sqlite_list_spaces_includes_binding_shared_spaces() {
 }
 
 /// D10 (gate parity): the list's binding branch uses the same gates as the
-/// governance evaluation 鈥?only access/share/ownership kinds authorize and the
-/// binding window must be current 鈥?so a `reference`-kind or expired binding
+/// governance evaluation 閳?only access/share/ownership kinds authorize and the
+/// binding window must be current 閳?so a `reference`-kind or expired binding
 /// never makes a space visible that access would refuse.
 #[tokio::test]
 async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
@@ -1245,7 +1245,7 @@ async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
 }
 
 /// C5/R5b: a requeued extraction removes only the previous attempt's pending
-/// candidates for its own job attribution 鈥?reviewed candidates and other
+/// candidates for its own job attribution 閳?reviewed candidates and other
 /// jobs' candidates survive.
 #[tokio::test]
 async fn sqlite_delete_pending_candidates_for_learning_job_is_scoped_to_the_job() {
@@ -4637,7 +4637,7 @@ async fn sqlite_store_marks_outbox_failed_increments_retry_and_excludes_it_from_
 }
 
 /// B10 parity: `mark_outbox_failed` follows the same retry ladder as
-/// `record_outbox_delivery_failure` 鈥?attempts below the ceiling return the
+/// `record_outbox_delivery_failure` 閳?attempts below the ceiling return the
 /// event to 'pending' with a backoff window instead of a terminal failure.
 #[tokio::test]
 async fn sqlite_store_marks_outbox_failed_requeues_below_the_retry_ceiling() {
@@ -6850,7 +6850,7 @@ async fn sqlite_store_retention_purges_terminal_and_derived_rows_only() {
     let ancient = "2020-01-01T00:00:00.000Z";
 
     // Two outbox events: one terminal and ancient (must purge), one pending
-    // and ancient (must survive 鈥?it is still awaiting delivery).
+    // and ancient (must survive 閳?it is still awaiting delivery).
     sqlx::query(
         r#"
         INSERT INTO ai_outbox_event
@@ -7205,11 +7205,11 @@ async fn sqlite_commercial_list_page_sizes_are_clamped() {
 
     // page_size 0 used to produce LIMIT 1, which broke the continuation lookahead; the
     // clamp lifts it to a one-row page plus the sentinel row.
-    let zero_page = store.list_subjects(1, None, None, None, 0).await.unwrap();
+    let zero_page = store.list_subjects(1, 0, None, None, None, 0).await.unwrap();
     assert_eq!(zero_page.len(), 2);
     // i32::MAX used to overflow `page_size + 1`; it must clamp to the crate-wide bound.
     let max_page = store
-        .list_subjects(1, None, None, None, i32::MAX)
+        .list_subjects(1, 0, None, None, None, i32::MAX)
         .await
         .unwrap();
     assert_eq!(max_page.len(), 3);
@@ -7219,6 +7219,7 @@ async fn sqlite_commercial_list_page_sizes_are_clamped() {
             8000,
             "clamp-binding",
             1,
+            0,
             None,
             "access",
             "viewer",
@@ -7233,7 +7234,7 @@ async fn sqlite_commercial_list_page_sizes_are_clamped() {
         .await
         .unwrap();
     let binding_page = store
-        .list_bindings(1, None, None, None, None, None, None, i32::MAX)
+        .list_bindings(1, 0, None, None, None, None, None, None, i32::MAX)
         .await
         .unwrap();
     assert_eq!(binding_page.len(), 1);
@@ -7243,6 +7244,7 @@ async fn sqlite_commercial_list_page_sizes_are_clamped() {
             8100,
             "clamp-capability",
             1,
+            0,
             "memory.read",
             "space",
             1,
@@ -7255,7 +7257,7 @@ async fn sqlite_commercial_list_page_sizes_are_clamped() {
         .await
         .unwrap();
     let capability_page = store
-        .list_capability_bindings(1, None, None, None, None, None, i32::MAX)
+        .list_capability_bindings(1, 0, None, None, None, None, None, i32::MAX)
         .await
         .unwrap();
     assert_eq!(capability_page.len(), 1);

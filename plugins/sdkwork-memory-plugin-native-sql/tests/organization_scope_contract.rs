@@ -5,8 +5,8 @@
 //! organization lane.
 
 use sdkwork_memory_plugin_native_sql::{
-    InsertLearningJobCommand, NativeSqlAppendOutboxEventCommand, NativeSqlCreateSpaceCommand,
-    NativeSqlMemoryStore,
+    InsertLearningJobCommand, InsertSubjectCommand, NativeSqlAppendOutboxEventCommand,
+    NativeSqlCreateSpaceCommand, NativeSqlMemoryStore,
 };
 use sdkwork_memory_spi::{
     AppendMemoryRetrievalTraceCommand, CreateCanonicalMemoryCommand, CreateMemoryCandidateCommand,
@@ -491,4 +491,146 @@ async fn audit_and_outbox_records_stay_inside_the_organization_scope() {
         .await
         .unwrap()
         .is_some());
+}
+
+#[tokio::test]
+async fn commercial_subjects_bindings_and_capabilities_stay_in_the_resolved_scope() {
+    let store = NativeSqlMemoryStore::new_in_memory_sqlite()
+        .await
+        .expect("sqlite store");
+    seed_space(&store, ORG_A_SPACE, 200_001).await;
+    seed_space(&store, ORG_B_SPACE, 200_002).await;
+    for (id, uuid, org, space) in [
+        (9001_i64, "subject-a", 200_001_i64, ORG_A_SPACE),
+        (9002_i64, "subject-b", 200_002_i64, ORG_B_SPACE),
+    ] {
+        store
+            .insert_subject(InsertSubjectCommand {
+                id,
+                uuid,
+                tenant_id: TENANT,
+                organization_id: Some(org),
+                subject_type: "user",
+                subject_ref: uuid,
+                display_name: uuid,
+                default_space_id: Some(space),
+                metadata_json: None,
+            })
+            .await
+            .expect("insert subject");
+    }
+    assert!(store
+        .retrieve_subject(TENANT, 200_001, "subject-a")
+        .await
+        .unwrap()
+        .is_some());
+    assert!(store
+        .retrieve_subject(TENANT, 200_002, "subject-a")
+        .await
+        .unwrap()
+        .is_none());
+    let listed = store
+        .list_subjects(TENANT, 200_001, None, None, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(
+        listed.iter().map(|row| row.uuid.as_str()).collect::<Vec<_>>(),
+        vec!["subject-a"]
+    );
+
+    store
+        .insert_binding(
+            9101,
+            "binding-a",
+            TENANT,
+            200_001,
+            Some(ORG_A_SPACE),
+            "access",
+            "viewer",
+            Some(9001),
+            None,
+            Some(ORG_A_SPACE),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("insert binding");
+    assert!(store
+        .retrieve_binding(TENANT, 200_001, "binding-a")
+        .await
+        .unwrap()
+        .is_some());
+    assert!(store
+        .retrieve_binding(TENANT, 200_002, "binding-a")
+        .await
+        .unwrap()
+        .is_none());
+    let bindings = store
+        .list_bindings(TENANT, 200_001, None, None, None, None, None, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(bindings.len(), 1);
+
+    for (id, uuid, org, space) in [
+        (9201_i64, "cap-a", 200_001_i64, ORG_A_SPACE),
+        (9202_i64, "cap-b", 200_002_i64, ORG_B_SPACE),
+    ] {
+        store
+            .insert_capability_binding(
+                id,
+                uuid,
+                TENANT,
+                org,
+                "memory.read",
+                "space",
+                space,
+                "allow",
+                10,
+                None,
+                None,
+                None,
+            )
+            .await
+            .expect("insert capability binding");
+    }
+    let org_a_caps = store
+        .list_capability_bindings(TENANT, 200_001, None, None, None, None, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(
+        org_a_caps
+            .iter()
+            .map(|row| row.uuid.as_str())
+            .collect::<Vec<_>>(),
+        vec!["cap-a"]
+    );
+    let resolved = store
+        .resolve_capabilities_for_target(TENANT, 200_001, "space", ORG_A_SPACE, 50, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        resolved.iter().map(|row| row.uuid.as_str()).collect::<Vec<_>>(),
+        vec!["cap-a"]
+    );
+    assert!(store
+        .resolve_capabilities_for_target(TENANT, 200_002, "space", ORG_A_SPACE, 50, None)
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(store
+        .retrieve_capability_binding(TENANT, 200_002, "cap-a")
+        .await
+        .unwrap()
+        .is_none());
+    assert!(store
+        .delete_capability_binding(TENANT, 200_002, "cap-a")
+        .await
+        .unwrap()
+        == false);
+    assert!(store
+        .delete_capability_binding(TENANT, 200_001, "cap-a")
+        .await
+        .unwrap());
 }

@@ -93,7 +93,7 @@ async fn create_subject(
         Err(problem) => return problem.into_response(),
     };
     cmd.tenant_id = context.tenant_id;
-    match product.create_subject(cmd).await {
+    match product.create_subject(context.organization_id as i64, cmd).await {
         Ok(subject) => success_created_resource_response(subject),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -113,7 +113,7 @@ async fn retrieve_subject(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.retrieve_subject(tenant_id, &subject_id).await {
+    match product.retrieve_subject(tenant_id, context.organization_id as i64, &subject_id).await {
         Ok(subject) => success_resource_response(subject),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -133,7 +133,7 @@ async fn list_subjects(
         Err(problem) => return problem.into_response(),
     };
     query.tenant_id = context.tenant_id;
-    match product.list_subjects(query).await {
+    match product.list_subjects(context.organization_id as i64, query).await {
         Ok(list) => success_page_response(list),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -154,7 +154,7 @@ async fn update_subject(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.update_subject(tenant_id, &subject_id, cmd).await {
+    match product.update_subject(tenant_id, context.organization_id as i64, &subject_id, cmd).await {
         Ok(subject) => success_resource_response(subject),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -174,7 +174,7 @@ async fn delete_subject(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.delete_subject(tenant_id, &subject_id).await {
+    match product.delete_subject(tenant_id, context.organization_id as i64, &subject_id).await {
         Ok(()) => success_no_content_response(),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -196,7 +196,7 @@ async fn create_binding(
         Err(problem) => return problem.into_response(),
     };
     cmd.tenant_id = context.tenant_id;
-    match product.create_binding(cmd).await {
+    match product.create_binding(context.organization_id as i64, cmd).await {
         Ok(binding) => success_created_resource_response(binding),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -216,7 +216,7 @@ async fn retrieve_binding(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.retrieve_binding(tenant_id, &binding_id).await {
+    match product.retrieve_binding(tenant_id, context.organization_id as i64, &binding_id).await {
         Ok(binding) => success_resource_response(binding),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -236,7 +236,7 @@ async fn list_bindings(
         Err(problem) => return problem.into_response(),
     };
     query.tenant_id = context.tenant_id;
-    match product.list_bindings(query).await {
+    match product.list_bindings(context.organization_id as i64, query).await {
         Ok(list) => success_page_response(list),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -256,7 +256,7 @@ async fn delete_binding(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.delete_binding(tenant_id, &binding_id).await {
+    match product.delete_binding(tenant_id, context.organization_id as i64, &binding_id).await {
         Ok(()) => success_no_content_response(),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -278,7 +278,7 @@ async fn create_capability_binding(
         Err(problem) => return problem.into_response(),
     };
     cmd.tenant_id = context.tenant_id;
-    match product.create_capability_binding(cmd).await {
+    match product.create_capability_binding(context.organization_id as i64, cmd).await {
         Ok(cap) => success_created_resource_response(cap),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -299,7 +299,7 @@ async fn retrieve_capability_binding(
     };
     let tenant_id = context.tenant_id;
     match product
-        .retrieve_capability_binding(tenant_id, &cap_id)
+        .retrieve_capability_binding(tenant_id, context.organization_id as i64, &cap_id)
         .await
     {
         Ok(cap) => success_resource_response(cap),
@@ -321,7 +321,7 @@ async fn list_capability_bindings(
         Err(problem) => return problem.into_response(),
     };
     query.tenant_id = context.tenant_id;
-    match product.list_capability_bindings(query).await {
+    match product.list_capability_bindings(context.organization_id as i64, query).await {
         Ok(list) => success_page_response(list),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -341,7 +341,7 @@ async fn delete_capability_binding(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.delete_capability_binding(tenant_id, &cap_id).await {
+    match product.delete_capability_binding(tenant_id, context.organization_id as i64, &cap_id).await {
         Ok(()) => success_no_content_response(),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -363,7 +363,7 @@ async fn resolve_capabilities(
         Err(problem) => return problem.into_response(),
     };
     req.tenant_id = context.tenant_id;
-    match product.resolve_capabilities(req).await {
+    match product.resolve_capabilities(context.organization_id as i64, req).await {
         Ok(page) => success_page_response(page),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }

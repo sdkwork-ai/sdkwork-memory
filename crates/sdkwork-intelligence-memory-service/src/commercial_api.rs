@@ -50,6 +50,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn create_subject(
         &self,
+        organization_id: i64,
         cmd: CreateSubjectCommand,
     ) -> MemoryServiceResult<MemorySubject> {
         let tenant_id = platform::tenant_id_i64(cmd.tenant_id)?;
@@ -65,7 +66,15 @@ impl super::open_api::OpenMemoryService {
                 MemoryServiceError::storage(format!("metadata serialization failed: {error}"))
             })?;
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id);
+        if cmd
+            .organization_id
+            .is_some_and(|requested| requested as i64 != organization_id)
+        {
+            return Err(MemoryServiceError::organization_context_required(
+                "subject organization must match the resolved login scope",
+            ));
+        }
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, organization_id);
         let journal = commercial_mutation_journal("subject", &uuid, "created")?;
         self.store
             .insert_subject_with_journal(
@@ -73,7 +82,7 @@ impl super::open_api::OpenMemoryService {
                     id: id as i64,
                     uuid: &uuid,
                     tenant_id,
-                    organization_id: cmd.organization_id.map(|v| v as i64),
+                    organization_id: Some(organization_id),
                     subject_type,
                     subject_ref: &cmd.subject_ref,
                     display_name: &cmd.display_name,
@@ -88,7 +97,7 @@ impl super::open_api::OpenMemoryService {
 
         let row = self
             .store
-            .retrieve_subject(tenant_id, &uuid)
+            .retrieve_subject(tenant_id, organization_id, &uuid)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("subject not found after insert"))?;
@@ -99,12 +108,13 @@ impl super::open_api::OpenMemoryService {
     pub async fn retrieve_subject(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         subject_id: &str,
     ) -> MemoryServiceResult<MemorySubject> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
         let row = self
             .store
-            .retrieve_subject(tenant_id_i64, subject_id)
+            .retrieve_subject(tenant_id_i64, organization_id, subject_id)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("subject not found"))?;
@@ -113,6 +123,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn list_subjects(
         &self,
+        organization_id: i64,
         query: ListSubjectsQuery,
     ) -> MemoryServiceResult<MemorySubjectList> {
         let tenant_id = platform::tenant_id_i64(query.tenant_id)?;
@@ -122,6 +133,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_subjects(
                 tenant_id,
+                organization_id,
                 subject_type,
                 query.status.as_deref(),
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
@@ -151,6 +163,7 @@ impl super::open_api::OpenMemoryService {
     pub async fn update_subject(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         subject_id: &str,
         cmd: UpdateSubjectCommand,
     ) -> MemoryServiceResult<MemorySubject> {
@@ -164,7 +177,7 @@ impl super::open_api::OpenMemoryService {
                 MemoryServiceError::storage(format!("metadata serialization failed: {error}"))
             })?;
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("subject", subject_id, "updated")?;
         let updated = self
             .store
@@ -189,7 +202,7 @@ impl super::open_api::OpenMemoryService {
 
         let row = self
             .store
-            .retrieve_subject(tenant_id_i64, subject_id)
+            .retrieve_subject(tenant_id_i64, organization_id, subject_id)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("subject not found after update"))?;
@@ -200,10 +213,11 @@ impl super::open_api::OpenMemoryService {
     pub async fn delete_subject(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         subject_id: &str,
     ) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("subject", subject_id, "deleted")?;
         let deleted = self
             .store
@@ -223,6 +237,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn create_binding(
         &self,
+        organization_id: i64,
         cmd: CreateBindingCommand,
     ) -> MemoryServiceResult<MemoryBinding> {
         let tenant_id = platform::tenant_id_i64(cmd.tenant_id)?;
@@ -248,7 +263,7 @@ impl super::open_api::OpenMemoryService {
                 MemoryServiceError::storage(format!("metadata serialization failed: {error}"))
             })?;
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, organization_id);
         let journal = commercial_mutation_journal("binding", &uuid, "created")?;
         self.store
             .insert_binding_with_journal(
@@ -273,7 +288,7 @@ impl super::open_api::OpenMemoryService {
 
         let row = self
             .store
-            .retrieve_binding(tenant_id, &uuid)
+            .retrieve_binding(tenant_id, organization_id, &uuid)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("binding not found after insert"))?;
@@ -284,12 +299,13 @@ impl super::open_api::OpenMemoryService {
     pub async fn retrieve_binding(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         binding_id: &str,
     ) -> MemoryServiceResult<MemoryBinding> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
         let row = self
             .store
-            .retrieve_binding(tenant_id_i64, binding_id)
+            .retrieve_binding(tenant_id_i64, organization_id, binding_id)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("binding not found"))?;
@@ -298,6 +314,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn list_bindings(
         &self,
+        organization_id: i64,
         query: ListBindingsQuery,
     ) -> MemoryServiceResult<MemoryBindingList> {
         let tenant_id = platform::tenant_id_i64(query.tenant_id)?;
@@ -307,6 +324,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_bindings(
                 tenant_id,
+                organization_id,
                 query.source_subject_id.map(|v| v as i64),
                 query.target_subject_id.map(|v| v as i64),
                 query.target_space_id.map(|v| v as i64),
@@ -339,10 +357,11 @@ impl super::open_api::OpenMemoryService {
     pub async fn delete_binding(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         binding_id: &str,
     ) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("binding", binding_id, "deleted")?;
         let deleted = self
             .store
@@ -364,13 +383,14 @@ impl super::open_api::OpenMemoryService {
     ///
     /// Phase-1 semantics: bindings may only target a space (`targetId` = the
     /// `ai_space.id` the binding governs) or a subject (`targetId` = the
-    /// subject's internal numeric id — the same value as its uuid string, so
+    /// subject's internal numeric id 鈥?the same value as its uuid string, so
     /// governance-side subject matching can join `ai_subject.id` against it).
     /// `binding` and `memory` targets have no reviewed evaluator on the
     /// enforcement surface yet and are rejected here so a stored binding can
     /// never silently fall outside authorization.
     pub async fn create_capability_binding(
         &self,
+        organization_id: i64,
         cmd: CreateCapabilityBindingCommand,
     ) -> MemoryServiceResult<MemoryCapabilityBinding> {
         let tenant_id = platform::tenant_id_i64(cmd.tenant_id)?;
@@ -395,7 +415,7 @@ impl super::open_api::OpenMemoryService {
                 MemoryServiceError::storage(format!("metadata serialization failed: {error}"))
             })?;
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, organization_id);
         let journal = commercial_mutation_journal("capability_binding", &uuid, "created")?;
         self.store
             .insert_capability_binding_with_journal(
@@ -418,7 +438,7 @@ impl super::open_api::OpenMemoryService {
 
         let row = self
             .store
-            .retrieve_capability_binding(tenant_id, &uuid)
+            .retrieve_capability_binding(tenant_id, organization_id, &uuid)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| {
@@ -431,12 +451,13 @@ impl super::open_api::OpenMemoryService {
     pub async fn retrieve_capability_binding(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         cap_id: &str,
     ) -> MemoryServiceResult<MemoryCapabilityBinding> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
         let row = self
             .store
-            .retrieve_capability_binding(tenant_id_i64, cap_id)
+            .retrieve_capability_binding(tenant_id_i64, organization_id, cap_id)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("capability binding not found"))?;
@@ -445,6 +466,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn list_capability_bindings(
         &self,
+        organization_id: i64,
         query: ListCapabilityBindingsQuery,
     ) -> MemoryServiceResult<MemoryCapabilityBindingList> {
         let tenant_id = platform::tenant_id_i64(query.tenant_id)?;
@@ -454,6 +476,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_capability_bindings(
                 tenant_id,
+                organization_id,
                 query.capability_code.as_deref(),
                 target_type,
                 query.target_id.map(|v| v as i64),
@@ -485,10 +508,11 @@ impl super::open_api::OpenMemoryService {
     pub async fn delete_capability_binding(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         cap_id: &str,
     ) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("capability_binding", cap_id, "deleted")?;
         let deleted = self
             .store
@@ -515,6 +539,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn resolve_capabilities(
         &self,
+        organization_id: i64,
         query: ResolveCapabilitiesQuery,
     ) -> MemoryServiceResult<MemoryResolvedCapabilityList> {
         let tenant_id_i64 = platform::tenant_id_i64(query.tenant_id)?;
@@ -524,6 +549,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .resolve_capabilities_for_target(
                 tenant_id_i64,
+                organization_id,
                 target_type_str,
                 query.target_id as i64,
                 page_size,
@@ -987,7 +1013,7 @@ impl super::open_api::OpenMemoryService {
 
     /// A `memory.quota` policy only takes effect when it anchors exactly one
     /// tenant: `scope = "tenant"` and `scope_ref` equal to the tenant's
-    /// decimal id — the exact tuple the quota resolver reads. Enforcing the
+    /// decimal id 鈥?the exact tuple the quota resolver reads. Enforcing the
     /// convention at the write surface turns a silently inert policy (visible
     /// in listings, never consulted) into a typed validation error.
     fn validate_quota_policy_scope_ref(
@@ -1030,7 +1056,7 @@ impl super::open_api::OpenMemoryService {
         let id = platform::next_numeric_id()?;
         let uuid = id.to_string();
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, 0);
         let journal = commercial_mutation_journal("policy", &uuid, "created")?;
         self.store
             .insert_policy_with_journal(
@@ -1136,7 +1162,7 @@ impl super::open_api::OpenMemoryService {
                 MemoryServiceError::storage(format!("policy serialization failed: {error}"))
             })?;
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
         let journal = commercial_mutation_journal("policy", policy_id, "updated")?;
         let updated = self
             .store
@@ -1165,7 +1191,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn delete_policy(&self, tenant_id: u64, policy_id: &str) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
         let journal = commercial_mutation_journal("policy", policy_id, "deleted")?;
         let deleted = self
             .store
@@ -1195,7 +1221,7 @@ impl super::open_api::OpenMemoryService {
         let id = platform::next_numeric_id()?;
         let uuid = id.to_string();
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, 0);
         let journal = commercial_mutation_journal("policy_assignment", &uuid, "created")?;
         self.store
             .insert_policy_assignment_with_journal(
@@ -1335,7 +1361,7 @@ impl super::open_api::OpenMemoryService {
         cmd: UpdatePolicyAssignmentCommand,
     ) -> MemoryServiceResult<MemoryPolicyAssignment> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
         let journal = commercial_mutation_journal("policy_assignment", assignment_id, "updated")?;
         let updated = self
             .store
@@ -1365,7 +1391,7 @@ impl super::open_api::OpenMemoryService {
 
     /// App-surface policy assignment mutation. An update cannot retarget an
     /// assignment, so the authorization runs against the target the existing
-    /// assignment already names — a caller who may not create an assignment
+    /// assignment already names 鈥?a caller who may not create an assignment
     /// for a target may not mutate one either.
     pub async fn update_policy_assignment_for_actor(
         &self,
@@ -1393,7 +1419,7 @@ impl super::open_api::OpenMemoryService {
         assignment_id: &str,
     ) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
         let journal = commercial_mutation_journal("policy_assignment", assignment_id, "deleted")?;
         let deleted = self
             .store
@@ -1790,11 +1816,11 @@ pub(crate) fn commercial_mutation_scope(
     }
 }
 
-fn system_commercial_mutation_scope(tenant_id: i64) -> MemoryScopeContext {
+fn system_commercial_mutation_scope(tenant_id: i64, organization_id: i64) -> MemoryScopeContext {
     MemoryScopeContext {
         tenant_id,
         space_id: 0,
-        organization_id: None,
+        organization_id: (organization_id > 0).then_some(organization_id),
         user_id: None,
     }
 }

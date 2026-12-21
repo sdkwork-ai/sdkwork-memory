@@ -148,7 +148,7 @@ impl NativeSqlMemoryStore {
                 metadata_json = COALESCE(?, metadata_json),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(cmd.display_name)
@@ -157,6 +157,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.metadata_json)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(subject_uuid)
         .execute(&mut *tx)
         .await?;
@@ -180,12 +181,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_subject
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(subject_uuid)
         .execute(&mut *tx)
         .await?;
@@ -243,17 +245,18 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_memory_binding (
-              id, uuid, tenant_id, space_id, binding_kind, binding_role,
+              id, uuid, tenant_id, organization_id, space_id, binding_kind, binding_role,
               source_subject_id, target_subject_id, target_space_id,
               capability_codes_json, status, valid_from, valid_to,
               metadata_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(id)
         .bind(uuid)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(space_id)
         .bind(binding_kind)
         .bind(binding_role)
@@ -287,12 +290,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_memory_binding
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(binding_uuid)
         .execute(&mut *tx)
         .await?;
@@ -327,16 +331,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_capability_binding (
-              id, uuid, tenant_id, capability_code, target_type, target_id,
+              id, uuid, tenant_id, organization_id, capability_code, target_type, target_id,
               mode, priority, status, valid_from, valid_to, metadata_json,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(id)
         .bind(uuid)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(capability_code)
         .bind(target_type)
         .bind(target_id)
@@ -368,12 +373,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_capability_binding
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(cap_uuid)
         .execute(&mut *tx)
         .await?;
@@ -417,6 +423,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_subject(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         subject_uuid: &str,
     ) -> Result<Option<NativeSqlSubjectRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -425,10 +432,11 @@ impl NativeSqlMemoryStore {
                    display_name, default_space_id, status, metadata_json,
                    created_at, updated_at, version
             FROM ai_subject
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(subject_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -438,6 +446,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_subjects(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         subject_type: Option<&str>,
         status: Option<&str>,
         cursor: Option<&str>,
@@ -452,6 +461,7 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_subject
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND deleted_at IS NULL
               AND (? IS NULL OR subject_type = ?)
               AND (? IS NULL OR status = ?)
@@ -460,7 +470,7 @@ impl NativeSqlMemoryStore {
                 OR (created_at, id) < (
                   SELECT s2.created_at, s2.id
                   FROM ai_subject s2
-                  WHERE s2.tenant_id = ? AND s2.uuid = ? LIMIT 1
+                  WHERE s2.tenant_id = ? AND s2.organization_id = ? AND s2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -468,12 +478,14 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(subject_type)
         .bind(subject_type)
         .bind(status)
         .bind(status)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -484,6 +496,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_subject(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         subject_uuid: &str,
         cmd: UpdateSubjectCommand<'_>,
     ) -> Result<bool, NativeSqlStoreError> {
@@ -497,7 +510,7 @@ impl NativeSqlMemoryStore {
                 metadata_json = COALESCE(?, metadata_json),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(cmd.display_name)
@@ -506,6 +519,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.metadata_json)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(subject_uuid)
         .execute(self.pool())
         .await?;
@@ -515,6 +529,7 @@ impl NativeSqlMemoryStore {
     pub async fn delete_subject(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         subject_uuid: &str,
     ) -> Result<bool, NativeSqlStoreError> {
         let now = now_text();
@@ -522,12 +537,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_subject
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(subject_uuid)
         .execute(self.pool())
         .await?;
@@ -544,6 +560,7 @@ impl NativeSqlMemoryStore {
         id: i64,
         uuid: &str,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         binding_kind: &str,
         binding_role: &str,
@@ -561,17 +578,18 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_memory_binding (
-              id, uuid, tenant_id, space_id, binding_kind, binding_role,
+              id, uuid, tenant_id, organization_id, space_id, binding_kind, binding_role,
               source_subject_id, target_subject_id, target_space_id,
               capability_codes_json, status, valid_from, valid_to,
               metadata_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(id)
         .bind(uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .bind(binding_kind)
         .bind(binding_role)
@@ -592,6 +610,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_binding(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         binding_uuid: &str,
     ) -> Result<Option<NativeSqlBindingRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -601,10 +620,11 @@ impl NativeSqlMemoryStore {
                    capability_codes_json, status, valid_from, valid_to,
                    metadata_json, created_at, updated_at, version
             FROM ai_memory_binding
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(binding_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -615,6 +635,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_bindings(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         source_subject_id: Option<i64>,
         target_subject_id: Option<i64>,
         target_space_id: Option<i64>,
@@ -633,6 +654,7 @@ impl NativeSqlMemoryStore {
                    metadata_json, created_at, updated_at, version
             FROM ai_memory_binding
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND deleted_at IS NULL
               AND (? IS NULL OR source_subject_id = ?)
               AND (? IS NULL OR target_subject_id = ?)
@@ -644,7 +666,7 @@ impl NativeSqlMemoryStore {
                 OR (created_at, id) < (
                   SELECT b2.created_at, b2.id
                   FROM ai_memory_binding b2
-                  WHERE b2.tenant_id = ? AND b2.uuid = ? LIMIT 1
+                  WHERE b2.tenant_id = ? AND b2.organization_id = ? AND b2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -652,6 +674,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(source_subject_id)
         .bind(source_subject_id)
         .bind(target_subject_id)
@@ -664,6 +687,7 @@ impl NativeSqlMemoryStore {
         .bind(status)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -676,6 +700,7 @@ impl NativeSqlMemoryStore {
     pub async fn actor_has_active_space_binding(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: i64,
         actor_ref: &str,
         require_write: bool,
@@ -690,7 +715,9 @@ impl NativeSqlMemoryStore {
              AND s.id = b.source_subject_id
              AND s.deleted_at IS NULL
              AND s.status = 'active'
+             AND s.organization_id = ?
             WHERE b.tenant_id = ?
+              AND b.organization_id = ?
               AND b.deleted_at IS NULL
               AND b.status = 'active'
               AND b.binding_kind IN ('access', 'share', 'ownership')
@@ -708,7 +735,9 @@ impl NativeSqlMemoryStore {
             LIMIT 1
             "#,
         )
+        .bind(organization_id)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(actor_ref)
         .bind(space_id)
         .bind(space_id)
@@ -723,6 +752,7 @@ impl NativeSqlMemoryStore {
     pub async fn delete_binding(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         binding_uuid: &str,
     ) -> Result<bool, NativeSqlStoreError> {
         let now = now_text();
@@ -730,12 +760,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_memory_binding
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(binding_uuid)
         .execute(self.pool())
         .await?;
@@ -752,6 +783,7 @@ impl NativeSqlMemoryStore {
         id: i64,
         uuid: &str,
         tenant_id: i64,
+        organization_id: i64,
         capability_code: &str,
         target_type: &str,
         target_id: i64,
@@ -767,16 +799,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_capability_binding (
-              id, uuid, tenant_id, capability_code, target_type, target_id,
+              id, uuid, tenant_id, organization_id, capability_code, target_type, target_id,
               mode, priority, status, valid_from, valid_to, metadata_json,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(id)
         .bind(uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(capability_code)
         .bind(target_type)
         .bind(target_id)
@@ -795,6 +828,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_capability_binding(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         cap_uuid: &str,
     ) -> Result<Option<NativeSqlCapabilityBindingRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -803,10 +837,11 @@ impl NativeSqlMemoryStore {
                    mode, priority, status, valid_from, valid_to, metadata_json,
                    created_at, updated_at, version
             FROM ai_capability_binding
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cap_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -817,6 +852,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_capability_bindings(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         capability_code: Option<&str>,
         target_type: Option<&str>,
         target_id: Option<i64>,
@@ -833,6 +869,7 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_capability_binding
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND deleted_at IS NULL
               AND (? IS NULL OR capability_code = ?)
               AND (? IS NULL OR target_type = ?)
@@ -843,7 +880,7 @@ impl NativeSqlMemoryStore {
                 OR (created_at, id) < (
                   SELECT cb2.created_at, cb2.id
                   FROM ai_capability_binding cb2
-                  WHERE cb2.tenant_id = ? AND cb2.uuid = ? LIMIT 1
+                  WHERE cb2.tenant_id = ? AND cb2.organization_id = ? AND cb2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -851,6 +888,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(capability_code)
         .bind(capability_code)
         .bind(target_type)
@@ -861,6 +899,7 @@ impl NativeSqlMemoryStore {
         .bind(status)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -871,6 +910,7 @@ impl NativeSqlMemoryStore {
     pub async fn delete_capability_binding(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         cap_uuid: &str,
     ) -> Result<bool, NativeSqlStoreError> {
         let now = now_text();
@@ -878,12 +918,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_capability_binding
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cap_uuid)
         .execute(self.pool())
         .await?;
@@ -897,6 +938,7 @@ impl NativeSqlMemoryStore {
     pub async fn resolve_capabilities_for_target(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         target_type: &str,
         target_id: i64,
         page_size: i32,
@@ -911,6 +953,7 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_capability_binding
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND target_type = ?
               AND target_id = ?
               AND status = 'active'
@@ -921,6 +964,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(target_type)
         .bind(target_id)
         .bind(cursor)

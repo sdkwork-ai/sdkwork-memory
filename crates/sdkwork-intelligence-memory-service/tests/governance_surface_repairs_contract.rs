@@ -663,6 +663,7 @@ async fn subject_scoped_capability_binding_denies_write_for_the_bound_actor() {
             9001,
             "cap-deny-write-subject",
             TENANT_ID as i64,
+            0,
             "memory.write",
             "subject",
             501,
@@ -720,6 +721,7 @@ async fn subject_capability_binding_for_another_subject_does_not_apply() {
             9002,
             "cap-deny-write-other-subject",
             TENANT_ID as i64,
+            0,
             "memory.write",
             "subject",
             502,
@@ -747,7 +749,7 @@ async fn capability_binding_creation_rejects_phase1_unsupported_targets() {
 
     for target_type in [CapabilityTargetType::Binding, CapabilityTargetType::Memory] {
         let error = service
-            .create_capability_binding(CreateCapabilityBindingCommand {
+            .create_capability_binding(0, CreateCapabilityBindingCommand {
                 tenant_id: TENANT_ID,
                 capability_code: "memory.write".to_string(),
                 target_type,
@@ -765,7 +767,7 @@ async fn capability_binding_creation_rejects_phase1_unsupported_targets() {
     }
 
     let binding = service
-        .create_capability_binding(CreateCapabilityBindingCommand {
+        .create_capability_binding(0, CreateCapabilityBindingCommand {
             tenant_id: TENANT_ID,
             capability_code: "memory.write".to_string(),
             target_type: CapabilityTargetType::Space,

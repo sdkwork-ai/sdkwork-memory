@@ -285,6 +285,7 @@ async fn retrieval_trace_drops_hits_after_cross_space_access_is_revoked() {
             801,
             "retrieval-contract-space-binding",
             TENANT_ID as i64,
+            0,
             None,
             "access",
             "learner",
@@ -338,7 +339,7 @@ async fn retrieval_trace_drops_hits_after_cross_space_access_is_revoked() {
         .expect("retrieval feedback must resolve the trace through the typed trace port");
 
     assert!(store
-        .delete_binding(TENANT_ID as i64, "retrieval-contract-space-binding")
+        .delete_binding(TENANT_ID as i64, 0, "retrieval-contract-space-binding")
         .await
         .unwrap());
     let retrieved = service

@@ -51,6 +51,9 @@ impl MemoryApiError {
             | "missing_open_request_context" => SdkWorkResultCode::AuthenticationRequired,
             "invalid_token" => SdkWorkResultCode::InvalidToken,
             "forbidden" | "permission_required" => SdkWorkResultCode::PermissionRequired,
+            "organization_context_required" | "organization_access_denied" => {
+                SdkWorkResultCode::OrganizationAccessDenied
+            }
             "tenant_access_denied" => SdkWorkResultCode::TenantAccessDenied,
             "not_found" => SdkWorkResultCode::NotFound,
             "method_not_allowed" => SdkWorkResultCode::MethodNotAllowed,
