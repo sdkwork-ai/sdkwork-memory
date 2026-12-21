@@ -147,7 +147,7 @@ async fn backend_api_admin_config_persists_in_sql_tables() {
     assert_eq!(indexes.status(), StatusCode::OK);
 
     let index_rows = store
-        .list_mem_indexes_for_tenant(100_001, None, 20, None)
+        .list_mem_indexes_for_tenant(100_001, 0, None, 20, None)
         .await
         .unwrap();
     assert!(!index_rows.is_empty());
@@ -185,7 +185,7 @@ async fn backend_api_admin_config_persists_in_sql_tables() {
         .unwrap();
 
     let eval_row = store
-        .retrieve_mem_eval_run_for_tenant(100_001, eval_run_id)
+        .retrieve_mem_eval_run_for_tenant(100_001, 0, eval_run_id)
         .await
         .unwrap()
         .expect("eval run should exist in ai_eval_run");
@@ -217,7 +217,7 @@ async fn backend_api_admin_config_persists_in_sql_tables() {
 
     let binding_id = binding_item["providerBindingId"].as_str().unwrap();
     let binding_row = store
-        .retrieve_mem_provider_binding_for_tenant(100_001, binding_id)
+        .retrieve_mem_provider_binding_for_tenant(100_001, 0, binding_id)
         .await
         .unwrap()
         .expect("provider binding should exist in ai_provider_binding");
@@ -252,7 +252,7 @@ async fn backend_api_admin_config_persists_in_sql_tables() {
     );
 
     let audit_config = store
-        .retrieve_admin_config_entity(100_001, "eval_run", eval_run_id)
+        .retrieve_admin_config_entity(100_001, 0, "eval_run", eval_run_id)
         .await
         .unwrap();
     assert!(

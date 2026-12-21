@@ -1753,10 +1753,19 @@ impl MemoryAppApi for OpenMemoryService {
         context: MemoryAppRequestContext,
     ) -> MemoryServiceResult<MemoryLearningSettings> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
+        let organization_id = context
+            .organization_id
+            .map(|value| value as i64)
+            .unwrap_or(0);
         let user_id = context.actor_id.map(|value| value as i64);
         let Some(raw) = self
             .store
-            .retrieve_tenant_preference_json(tenant_id, user_id, LEARNING_SETTINGS_KEY)
+            .retrieve_tenant_preference_json(
+                tenant_id,
+                organization_id,
+                user_id,
+                LEARNING_SETTINGS_KEY,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
         else {
@@ -1773,6 +1782,10 @@ impl MemoryAppApi for OpenMemoryService {
         patch: MemoryLearningSettingsPatch,
     ) -> MemoryServiceResult<MemoryLearningSettings> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
+        let organization_id = context
+            .organization_id
+            .map(|value| value as i64)
+            .unwrap_or(0);
         let user_id = context.actor_id.map(|value| value as i64);
         let mut settings = self.retrieve_learning_settings(context.clone()).await?;
         if let Some(auto_promote_candidates) = patch.auto_promote_candidates {
@@ -1791,6 +1804,7 @@ impl MemoryAppApi for OpenMemoryService {
             .upsert_tenant_preference_json(
                 preference_id,
                 tenant_id,
+                organization_id,
                 user_id,
                 LEARNING_SETTINGS_KEY,
                 &encoded,

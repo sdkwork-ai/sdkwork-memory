@@ -802,6 +802,7 @@ pub(crate) async fn bump_usage_daily_for_journal_action_on_tx(
     store: &NativeSqlMemoryStore,
     tx: &mut sqlx::Transaction<'_, sqlx::Any>,
     tenant_id: i64,
+    organization_id: i64,
     audit_action: &str,
 ) -> Result<(), NativeSqlStoreError> {
     let Some((metric, delta)) = usage_charge_for_journal_action(audit_action) else {
@@ -809,7 +810,7 @@ pub(crate) async fn bump_usage_daily_for_journal_action_on_tx(
     };
     let day = crate::commercial_store::usage_day_text();
     store
-        .bump_usage_daily_on_tx(tx, tenant_id, metric, delta, &day)
+        .bump_usage_daily_on_tx(tx, tenant_id, organization_id, metric, delta, &day)
         .await
 }
 
@@ -821,8 +822,14 @@ pub(crate) async fn append_journal_on_tx(
 ) -> Result<(), NativeSqlStoreError> {
     store.append_outbox_on_tx(tx, scope, journal).await?;
     store.append_audit_on_tx(tx, scope, journal).await?;
-    bump_usage_daily_for_journal_action_on_tx(store, tx, scope.tenant_id, &journal.audit_action)
-        .await
+    bump_usage_daily_for_journal_action_on_tx(
+        store,
+        tx,
+        scope.tenant_id,
+        scope.organization_id.unwrap_or(0),
+        &journal.audit_action,
+    )
+    .await
 }
 
 #[cfg(test)]

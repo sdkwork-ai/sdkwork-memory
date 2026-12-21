@@ -1203,6 +1203,7 @@ impl NativeSqlMemoryStore {
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Any>,
         tenant_id: i64,
+        organization_id: i64,
         metric: &str,
         delta: i64,
         day: &str,
@@ -1214,10 +1215,10 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_usage_daily (
-              id, tenant_id, day, metric, delta, updated_at, version
+              id, tenant_id, organization_id, day, metric, delta, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, 0)
-            ON CONFLICT (tenant_id, day, metric) DO UPDATE SET
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+            ON CONFLICT (tenant_id, organization_id, day, metric) DO UPDATE SET
               delta = ai_usage_daily.delta + excluded.delta,
               updated_at = excluded.updated_at,
               version = ai_usage_daily.version + 1
@@ -1225,6 +1226,7 @@ impl NativeSqlMemoryStore {
         )
         .bind(self.next_row_id()?)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(day)
         .bind(metric)
         .bind(delta)
@@ -1240,12 +1242,13 @@ impl NativeSqlMemoryStore {
     pub async fn bump_usage_daily(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         metric: &str,
         delta: i64,
     ) -> Result<(), NativeSqlStoreError> {
         let day = usage_day_text();
         let mut tx = self.begin_tx().await?;
-        self.bump_usage_daily_on_tx(&mut tx, tenant_id, metric, delta, &day)
+        self.bump_usage_daily_on_tx(&mut tx, tenant_id, organization_id, metric, delta, &day)
             .await?;
         tx.commit().await?;
         Ok(())
@@ -1257,6 +1260,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_usage_daily_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         cursor: Option<(&str, &str)>,
         page_size: i32,
     ) -> Result<Vec<NativeSqlUsageDailyRow>, NativeSqlStoreError> {
@@ -1267,12 +1271,13 @@ impl NativeSqlMemoryStore {
                     r#"
                     SELECT tenant_id, day, metric, delta, updated_at, version
                     FROM ai_usage_daily
-                    WHERE tenant_id = ?
+                    WHERE tenant_id = ? AND organization_id = ?
                     ORDER BY day ASC, metric ASC
                     LIMIT ?
                     "#,
                 )
                 .bind(tenant_id)
+                .bind(organization_id)
                 .bind(limit)
                 .fetch_all(self.pool())
                 .await?
@@ -1282,13 +1287,14 @@ impl NativeSqlMemoryStore {
                     r#"
                     SELECT tenant_id, day, metric, delta, updated_at, version
                     FROM ai_usage_daily
-                    WHERE tenant_id = ?
+                    WHERE tenant_id = ? AND organization_id = ?
                       AND (day > ? OR (day = ? AND metric > ?))
                     ORDER BY day ASC, metric ASC
                     LIMIT ?
                     "#,
                 )
                 .bind(tenant_id)
+                .bind(organization_id)
                 .bind(cursor_day)
                 .bind(cursor_day)
                 .bind(cursor_metric)

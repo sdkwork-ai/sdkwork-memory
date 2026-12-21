@@ -240,7 +240,7 @@ async fn sqlite_graph_mutation_rolls_back_when_atomic_journal_fails() {
         .is_err());
 
     let entity = store
-        .retrieve_entity(1, "graph-entity-1")
+        .retrieve_entity(1, 0, "graph-entity-1")
         .await
         .expect("retrieve graph entity")
         .expect("graph entity remains after rollback");
@@ -1132,8 +1132,8 @@ async fn sqlite_list_spaces_includes_binding_shared_spaces() {
 }
 
 /// D10 (gate parity): the list's binding branch uses the same gates as the
-/// governance evaluation 閳?only access/share/ownership kinds authorize and the
-/// binding window must be current 閳?so a `reference`-kind or expired binding
+/// governance evaluation 闁?only access/share/ownership kinds authorize and the
+/// binding window must be current 闁?so a `reference`-kind or expired binding
 /// never makes a space visible that access would refuse.
 #[tokio::test]
 async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
@@ -1245,7 +1245,7 @@ async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
 }
 
 /// C5/R5b: a requeued extraction removes only the previous attempt's pending
-/// candidates for its own job attribution 閳?reviewed candidates and other
+/// candidates for its own job attribution 闁?reviewed candidates and other
 /// jobs' candidates survive.
 #[tokio::test]
 async fn sqlite_delete_pending_candidates_for_learning_job_is_scoped_to_the_job() {
@@ -4637,7 +4637,7 @@ async fn sqlite_store_marks_outbox_failed_increments_retry_and_excludes_it_from_
 }
 
 /// B10 parity: `mark_outbox_failed` follows the same retry ladder as
-/// `record_outbox_delivery_failure` 閳?attempts below the ceiling return the
+/// `record_outbox_delivery_failure` 闁?attempts below the ceiling return the
 /// event to 'pending' with a backoff window instead of a terminal failure.
 #[tokio::test]
 async fn sqlite_store_marks_outbox_failed_requeues_below_the_retry_ceiling() {
@@ -6850,7 +6850,7 @@ async fn sqlite_store_retention_purges_terminal_and_derived_rows_only() {
     let ancient = "2020-01-01T00:00:00.000Z";
 
     // Two outbox events: one terminal and ancient (must purge), one pending
-    // and ancient (must survive 閳?it is still awaiting delivery).
+    // and ancient (must survive 闁?it is still awaiting delivery).
     sqlx::query(
         r#"
         INSERT INTO ai_outbox_event
@@ -7114,7 +7114,7 @@ async fn sqlite_entity_memory_links_are_truncated_at_the_ranking_cap() {
         .await
         .unwrap();
     store
-        .insert_entity(InsertEntityCommand {
+        .insert_entity(0, InsertEntityCommand {
             id: 5001,
             uuid: "cap-entity-src",
             tenant_id: 1,
@@ -7128,7 +7128,7 @@ async fn sqlite_entity_memory_links_are_truncated_at_the_ranking_cap() {
         .await
         .unwrap();
     store
-        .insert_entity(InsertEntityCommand {
+        .insert_entity(0, InsertEntityCommand {
             id: 5002,
             uuid: "cap-entity-tgt",
             tenant_id: 1,
@@ -7151,7 +7151,7 @@ async fn sqlite_entity_memory_links_are_truncated_at_the_ranking_cap() {
     // the lookup must truncate instead of returning the whole join.
     for index in 0..1001 {
         store
-            .insert_edge(InsertEdgeCommand {
+            .insert_edge(0, InsertEdgeCommand {
                 id: 6000 + index,
                 uuid: &format!("cap-edge-{index}"),
                 tenant_id: 1,
@@ -7291,7 +7291,7 @@ async fn usage_charges_by_metric(
     tenant_id: i64,
 ) -> Vec<(String, String, i64)> {
     let mut rows = store
-        .list_usage_daily_for_tenant(tenant_id, None, 200)
+        .list_usage_daily_for_tenant(tenant_id, 0, None, 200)
         .await
         .expect("list usage daily rows");
     rows.sort_by(|left, right| (&left.day, &left.metric).cmp(&(&right.day, &right.metric)));
@@ -7309,7 +7309,7 @@ async fn charge_usage(
 ) {
     let mut tx = store.begin_tx().await.expect("begin usage tx");
     store
-        .bump_usage_daily_on_tx(&mut tx, tenant_id, metric, delta, day)
+        .bump_usage_daily_on_tx(&mut tx, tenant_id, 0, metric, delta, day)
         .await
         .expect("charge usage fact");
     tx.commit().await.expect("commit usage fact");
@@ -7453,7 +7453,7 @@ async fn sqlite_usage_daily_listing_is_keyset_paged_over_day_metric() {
 
     // page_size + 1 lookahead: the first page carries the sentinel row.
     let first_page = store
-        .list_usage_daily_for_tenant(TENANT, None, 2)
+        .list_usage_daily_for_tenant(TENANT, 0, None, 2)
         .await
         .expect("first usage page");
     assert_eq!(
@@ -7466,7 +7466,7 @@ async fn sqlite_usage_daily_listing_is_keyset_paged_over_day_metric() {
     );
 
     let second_page = store
-        .list_usage_daily_for_tenant(TENANT, Some(("2026-06-01", "record.create")), 2)
+        .list_usage_daily_for_tenant(TENANT, 0, Some(("2026-06-01", "record.create")), 2)
         .await
         .expect("second usage page");
     assert_eq!(
@@ -7478,7 +7478,7 @@ async fn sqlite_usage_daily_listing_is_keyset_paged_over_day_metric() {
     );
 
     let last_page = store
-        .list_usage_daily_for_tenant(TENANT, Some(("2026-06-02", "retrieval.count")), 2)
+        .list_usage_daily_for_tenant(TENANT, 0, Some(("2026-06-02", "retrieval.count")), 2)
         .await
         .expect("usage page past the end");
     assert!(
@@ -7544,7 +7544,7 @@ async fn sqlite_find_active_tenant_quota_policy_parses_and_fails_closed() {
         let uuid = id.to_string();
         let scope_ref = tenant_id.to_string();
         store
-            .insert_policy(InsertPolicyCommand {
+            .insert_policy(0, InsertPolicyCommand {
                 id,
                 uuid: &uuid,
                 tenant_id,

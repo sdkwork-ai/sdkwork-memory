@@ -5,13 +5,15 @@
 //! organization lane.
 
 use sdkwork_memory_plugin_native_sql::{
-    InsertLearningJobCommand, InsertSubjectCommand, NativeSqlAppendOutboxEventCommand,
-    NativeSqlCreateSpaceCommand, NativeSqlMemoryStore,
+    InsertEdgeCommand, InsertEntityCommand, InsertLearningJobCommand,
+    InsertPolicyAssignmentCommand, InsertPolicyCommand, InsertSubjectCommand,
+    NativeSqlAppendOutboxEventCommand, NativeSqlCreateSpaceCommand, NativeSqlMemoryStore,
+    SENSITIVITY_READ_OWNER,
 };
 use sdkwork_memory_spi::{
     AppendMemoryRetrievalTraceCommand, CreateCanonicalMemoryCommand, CreateMemoryCandidateCommand,
     MemoryCandidateStorePort, MemoryGovernanceAccessPort, MemoryMutationJournal,
-    MemoryOutboxStorePort, MemoryRecordStorePort, MemoryRetrievalTraceStorePort, MemoryScopeContext,
+    MemoryOutboxStorePort, MemoryRecordStorePort, MemoryScopeContext,
     ResolveMemorySpaceGovernanceQuery, RetrieveMemoryOutboxQuery,
 };
 
@@ -633,4 +635,284 @@ async fn commercial_subjects_bindings_and_capabilities_stay_in_the_resolved_scop
         .delete_capability_binding(TENANT, 200_001, "cap-a")
         .await
         .unwrap());
+}
+
+#[tokio::test]
+async fn policy_usage_and_preferences_stay_in_the_resolved_scope() {
+    let store = NativeSqlMemoryStore::new_in_memory_sqlite()
+        .await
+        .expect("sqlite store");
+
+    for (id, uuid, org) in [
+        (9301_i64, "policy-a", 200_001_i64),
+        (9302_i64, "policy-b", 200_002_i64),
+    ] {
+        store
+            .insert_policy(
+                org,
+                InsertPolicyCommand {
+                    id,
+                    uuid,
+                    tenant_id: TENANT,
+                    policy_type: "memory.retention",
+                    scope: "space",
+                    scope_ref: Some("1"),
+                    policy_json: r#"{"days":30}"#,
+                },
+            )
+            .await
+            .expect("insert policy");
+    }
+    assert!(store
+        .retrieve_policy(TENANT, 200_001, "policy-a")
+        .await
+        .unwrap()
+        .is_some());
+    assert!(store
+        .retrieve_policy(TENANT, 200_002, "policy-a")
+        .await
+        .unwrap()
+        .is_none());
+    let policies = store
+        .list_policies(TENANT, 200_001, None, None, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(
+        policies
+            .iter()
+            .map(|row| row.uuid.as_str())
+            .collect::<Vec<_>>(),
+        vec!["policy-a"]
+    );
+    let policy_id = store
+        .resolve_policy_internal_id(TENANT, 200_001, "policy-a")
+        .await
+        .unwrap();
+    assert_eq!(policy_id, 9301);
+    assert!(store
+        .resolve_policy_internal_id(TENANT, 200_002, "policy-a")
+        .await
+        .is_err());
+
+    store
+        .insert_policy_assignment(
+            200_001,
+            InsertPolicyAssignmentCommand {
+                id: 9401,
+                uuid: "assignment-a",
+                tenant_id: TENANT,
+                policy_id,
+                target_type: "space",
+                target_id: ORG_A_SPACE,
+                priority: 10,
+                inheritance_mode: "inherit",
+                valid_from: None,
+                valid_to: None,
+            },
+        )
+        .await
+        .expect("insert policy assignment");
+    assert!(store
+        .retrieve_policy_assignment(TENANT, 200_001, "assignment-a")
+        .await
+        .unwrap()
+        .is_some());
+    assert!(store
+        .retrieve_policy_assignment(TENANT, 200_002, "assignment-a")
+        .await
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        store
+            .list_policy_assignments(TENANT, 200_001, None, None, None, None, 50)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(store
+        .list_policy_assignments(TENANT, 200_002, None, None, None, None, 50)
+        .await
+        .unwrap()
+        .is_empty());
+
+    store
+        .bump_usage_daily(TENANT, 200_001, "record.create", 2)
+        .await
+        .unwrap();
+    store
+        .bump_usage_daily(TENANT, 200_001, "record.create", 3)
+        .await
+        .unwrap();
+    store
+        .bump_usage_daily(TENANT, 200_002, "record.create", 5)
+        .await
+        .unwrap();
+    let usage_a = store
+        .list_usage_daily_for_tenant(TENANT, 200_001, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(usage_a.len(), 1);
+    assert_eq!(usage_a[0].delta, 5);
+    let usage_b = store
+        .list_usage_daily_for_tenant(TENANT, 200_002, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(usage_b.len(), 1);
+    assert_eq!(usage_b[0].delta, 5);
+    assert!(store
+        .list_usage_daily_for_tenant(TENANT, 0, None, 50)
+        .await
+        .unwrap()
+        .is_empty());
+
+    store
+        .upsert_tenant_preference_json(9501, TENANT, 200_001, None, "learning.settings", r#"{"x":1}"#)
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .retrieve_tenant_preference_json(TENANT, 200_001, None, "learning.settings")
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(r#"{"x":1}"#)
+    );
+    assert!(store
+        .retrieve_tenant_preference_json(TENANT, 200_002, None, "learning.settings")
+        .await
+        .unwrap()
+        .is_none());
+    assert!(store
+        .retrieve_tenant_preference_json(TENANT, 0, None, "learning.settings")
+        .await
+        .unwrap()
+        .is_none());
+}
+
+#[tokio::test]
+async fn graph_entities_and_edges_stay_in_the_resolved_scope() {
+    let store = NativeSqlMemoryStore::new_in_memory_sqlite()
+        .await
+        .expect("sqlite store");
+    seed_space(&store, ORG_A_SPACE, 200_001).await;
+    seed_space(&store, ORG_B_SPACE, 200_002).await;
+    for (id, uuid, org, space) in [
+        (9601_i64, "entity-a1", 200_001_i64, ORG_A_SPACE),
+        (9602_i64, "entity-b1", 200_002_i64, ORG_B_SPACE),
+        (9603_i64, "entity-a2", 200_001_i64, ORG_A_SPACE),
+        (9604_i64, "entity-b2", 200_002_i64, ORG_B_SPACE),
+    ] {
+        store
+            .insert_entity(
+                org,
+                InsertEntityCommand {
+                    id,
+                    uuid,
+                    tenant_id: TENANT,
+                    space_id: space,
+                    entity_type: "concept",
+                    canonical_name: uuid,
+                    aliases_json: None,
+                    attributes_json: None,
+                    sensitivity_level: "internal",
+                },
+            )
+            .await
+            .expect("insert entity");
+    }
+    assert!(store
+        .retrieve_entity(TENANT, 200_001, "entity-a1")
+        .await
+        .unwrap()
+        .is_some());
+    assert!(store
+        .retrieve_entity(TENANT, 200_002, "entity-a1")
+        .await
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        store
+            .resolve_entity_internal_id(TENANT, 200_001, "entity-a1")
+            .await
+            .unwrap(),
+        9601
+    );
+    assert!(store
+        .resolve_entity_internal_id(TENANT, 200_002, "entity-a1")
+        .await
+        .is_err());
+    let entities = store
+        .list_entities(
+            TENANT,
+            200_001,
+            None,
+            None,
+            None,
+            None,
+            50,
+            SENSITIVITY_READ_OWNER,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        entities
+            .iter()
+            .map(|row| row.uuid.as_str())
+            .collect::<Vec<_>>(),
+        vec!["entity-a2", "entity-a1"]
+    );
+
+    for (id, uuid, org, space, source, target) in [
+        (9701_i64, "edge-a", 200_001_i64, ORG_A_SPACE, 9601_i64, 9603_i64),
+        (9702_i64, "edge-b", 200_002_i64, ORG_B_SPACE, 9602_i64, 9604_i64),
+    ] {
+        store
+            .insert_edge(
+                org,
+                InsertEdgeCommand {
+                    id,
+                    uuid,
+                    tenant_id: TENANT,
+                    space_id: space,
+                    source_entity_id: source,
+                    target_entity_id: target,
+                    relation_type: "related_to",
+                    source_record_id: None,
+                    weight: None,
+                    valid_from: None,
+                    valid_to: None,
+                    metadata_json: None,
+                },
+            )
+            .await
+            .expect("insert edge");
+    }
+    assert!(store
+        .retrieve_edge(TENANT, 200_001, "edge-a")
+        .await
+        .unwrap()
+        .is_some());
+    assert!(store
+        .retrieve_edge(TENANT, 200_002, "edge-a")
+        .await
+        .unwrap()
+        .is_none());
+    let edges = store
+        .list_edges(TENANT, 200_001, None, None, None, None, 50)
+        .await
+        .unwrap();
+    assert_eq!(
+        edges
+            .iter()
+            .map(|row| row.uuid.as_str())
+            .collect::<Vec<_>>(),
+        vec!["edge-a"]
+    );
+    assert!(store
+        .list_edges(TENANT, 200_002, None, None, None, None, 50)
+        .await
+        .unwrap()
+        .iter()
+        .all(|row| row.uuid == "edge-b"));
 }

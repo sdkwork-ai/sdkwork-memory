@@ -93,15 +93,16 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_policy (
-              id, uuid, tenant_id, policy_type, scope, scope_ref, status,
+              id, uuid, tenant_id, organization_id, policy_type, scope, scope_ref, status,
               policy_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(cmd.policy_type)
         .bind(cmd.scope)
         .bind(cmd.scope_ref)
@@ -136,7 +137,7 @@ impl NativeSqlMemoryStore {
                 status = COALESCE(?, status),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(cmd.policy_type)
@@ -146,6 +147,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.status)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(policy_uuid)
         .execute(&mut *tx)
         .await?;
@@ -169,11 +171,12 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_policy
             SET status = 'deleted', updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(policy_uuid)
         .execute(&mut *tx)
         .await?;
@@ -195,16 +198,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_policy_assignment (
-              id, uuid, tenant_id, policy_id, target_type, target_id,
+              id, uuid, tenant_id, organization_id, policy_id, target_type, target_id,
               priority, inheritance_mode, status, valid_from, valid_to,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(cmd.policy_id)
         .bind(cmd.target_type)
         .bind(cmd.target_id)
@@ -242,7 +246,7 @@ impl NativeSqlMemoryStore {
                 valid_to = COALESCE(?, valid_to),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(cmd.priority)
@@ -252,6 +256,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.valid_to)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(assignment_uuid)
         .execute(&mut *tx)
         .await?;
@@ -275,12 +280,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_policy_assignment
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(assignment_uuid)
         .execute(&mut *tx)
         .await?;
@@ -293,15 +299,17 @@ impl NativeSqlMemoryStore {
     pub async fn resolve_policy_internal_id(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         policy_uuid: &str,
     ) -> Result<i64, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
             SELECT id FROM ai_policy
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(policy_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -313,21 +321,23 @@ impl NativeSqlMemoryStore {
 
     pub async fn insert_policy(
         &self,
+        organization_id: i64,
         cmd: InsertPolicyCommand<'_>,
     ) -> Result<(), NativeSqlStoreError> {
         let now = now_text();
         sqlx::query(
             r#"
             INSERT INTO ai_policy (
-              id, uuid, tenant_id, policy_type, scope, scope_ref, status,
+              id, uuid, tenant_id, organization_id, policy_type, scope, scope_ref, status,
               policy_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(organization_id)
         .bind(cmd.policy_type)
         .bind(cmd.scope)
         .bind(cmd.scope_ref)
@@ -342,6 +352,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_policy(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         policy_uuid: &str,
     ) -> Result<Option<NativeSqlPolicyRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -349,10 +360,11 @@ impl NativeSqlMemoryStore {
             SELECT id, uuid, tenant_id, policy_type, scope, scope_ref, status,
                    policy_json, created_at, updated_at, version
             FROM ai_policy
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(policy_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -362,6 +374,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_policies(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         policy_type: Option<&str>,
         scope: Option<&str>,
         cursor: Option<&str>,
@@ -375,6 +388,7 @@ impl NativeSqlMemoryStore {
                    policy_json, created_at, updated_at, version
             FROM ai_policy
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND status <> 'deleted'
               AND (? IS NULL OR policy_type = ?)
               AND (? IS NULL OR scope = ?)
@@ -383,7 +397,7 @@ impl NativeSqlMemoryStore {
                 OR (created_at, id) < (
                   SELECT p2.created_at, p2.id
                   FROM ai_policy p2
-                  WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1
+                  WHERE p2.tenant_id = ? AND p2.organization_id = ? AND p2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -391,12 +405,14 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(policy_type)
         .bind(policy_type)
         .bind(scope)
         .bind(scope)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(limit)
         .fetch_all(self.pool())
@@ -407,6 +423,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_policy(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         policy_uuid: &str,
         cmd: UpdatePolicyCommand<'_>,
     ) -> Result<bool, NativeSqlStoreError> {
@@ -421,7 +438,7 @@ impl NativeSqlMemoryStore {
                 status = COALESCE(?, status),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(cmd.policy_type)
@@ -431,6 +448,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.status)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(policy_uuid)
         .execute(self.pool())
         .await?;
@@ -440,6 +458,7 @@ impl NativeSqlMemoryStore {
     pub async fn delete_policy(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         policy_uuid: &str,
     ) -> Result<bool, NativeSqlStoreError> {
         let now = now_text();
@@ -447,11 +466,12 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_policy
             SET status = 'deleted', updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(policy_uuid)
         .execute(self.pool())
         .await?;
@@ -460,22 +480,24 @@ impl NativeSqlMemoryStore {
 
     pub async fn insert_policy_assignment(
         &self,
+        organization_id: i64,
         cmd: InsertPolicyAssignmentCommand<'_>,
     ) -> Result<(), NativeSqlStoreError> {
         let now = now_text();
         sqlx::query(
             r#"
             INSERT INTO ai_policy_assignment (
-              id, uuid, tenant_id, policy_id, target_type, target_id,
+              id, uuid, tenant_id, organization_id, policy_id, target_type, target_id,
               priority, inheritance_mode, status, valid_from, valid_to,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(organization_id)
         .bind(cmd.policy_id)
         .bind(cmd.target_type)
         .bind(cmd.target_id)
@@ -493,6 +515,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_policy_assignment(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         assignment_uuid: &str,
     ) -> Result<Option<NativeSqlPolicyAssignmentRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -517,12 +540,15 @@ impl NativeSqlMemoryStore {
             JOIN ai_policy policy
               ON policy.id = assignment.policy_id
              AND policy.tenant_id = assignment.tenant_id
+             AND policy.organization_id = assignment.organization_id
             WHERE assignment.tenant_id = ?
+              AND assignment.organization_id = ?
               AND assignment.uuid = ?
               AND assignment.deleted_at IS NULL
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(assignment_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -532,6 +558,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_policy_assignments(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         target_type: Option<&str>,
         target_id: Option<i64>,
         policy_uuid: Option<&str>,
@@ -562,7 +589,9 @@ impl NativeSqlMemoryStore {
             JOIN ai_policy policy
               ON policy.id = assignment.policy_id
              AND policy.tenant_id = assignment.tenant_id
+             AND policy.organization_id = assignment.organization_id
             WHERE assignment.tenant_id = ?
+              AND assignment.organization_id = ?
               AND assignment.deleted_at IS NULL
               AND (? IS NULL OR assignment.target_type = ?)
               AND (? IS NULL OR assignment.target_id = ?)
@@ -573,6 +602,7 @@ impl NativeSqlMemoryStore {
                   SELECT cursor_assignment.created_at, cursor_assignment.id
                   FROM ai_policy_assignment cursor_assignment
                   WHERE cursor_assignment.tenant_id = assignment.tenant_id
+                    AND cursor_assignment.organization_id = assignment.organization_id
                     AND cursor_assignment.uuid = ?
                 )
               )
@@ -581,6 +611,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(target_type)
         .bind(target_type)
         .bind(target_id)
@@ -598,6 +629,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_policy_assignment(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         assignment_uuid: &str,
         cmd: UpdatePolicyAssignmentCommand<'_>,
     ) -> Result<bool, NativeSqlStoreError> {
@@ -612,7 +644,7 @@ impl NativeSqlMemoryStore {
                 valid_to = COALESCE(?, valid_to),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(cmd.priority)
@@ -622,6 +654,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.valid_to)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(assignment_uuid)
         .execute(self.pool())
         .await?;
@@ -631,6 +664,7 @@ impl NativeSqlMemoryStore {
     pub async fn delete_policy_assignment(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         assignment_uuid: &str,
     ) -> Result<bool, NativeSqlStoreError> {
         let now = now_text();
@@ -638,12 +672,13 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_policy_assignment
             SET status = 'deleted', deleted_at = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND deleted_at IS NULL
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND deleted_at IS NULL
             "#,
         )
         .bind(&now)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(assignment_uuid)
         .execute(self.pool())
         .await?;
@@ -653,15 +688,18 @@ impl NativeSqlMemoryStore {
     pub async fn count_policies_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
     ) -> Result<i64, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
             SELECT COUNT(*) AS total
             FROM ai_policy
             WHERE tenant_id = ? AND status <> 'deleted'
+              AND organization_id = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .fetch_one(self.pool())
         .await?;
         Ok(row.get("total"))
@@ -670,15 +708,18 @@ impl NativeSqlMemoryStore {
     pub async fn count_policy_assignments_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
     ) -> Result<i64, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
             SELECT COUNT(*) AS total
             FROM ai_policy_assignment
             WHERE tenant_id = ? AND deleted_at IS NULL
+              AND organization_id = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .fetch_one(self.pool())
         .await?;
         Ok(row.get("total"))

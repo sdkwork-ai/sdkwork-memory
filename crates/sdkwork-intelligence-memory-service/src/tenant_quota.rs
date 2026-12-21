@@ -206,7 +206,7 @@ mod tests {
             let uuid = id.to_string();
             let scope_ref = tenant_id.to_string();
             store
-                .insert_policy(InsertPolicyCommand {
+                .insert_policy(0, InsertPolicyCommand {
                     id,
                     uuid: &uuid,
                     tenant_id,

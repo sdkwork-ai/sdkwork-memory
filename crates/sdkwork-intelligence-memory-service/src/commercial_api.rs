@@ -650,6 +650,10 @@ impl super::open_api::OpenMemoryService {
             .graph
             .retrieve_entity(RetrieveGraphEntityQuery {
                 tenant_id: tenant_id_i64,
+                organization_id: context
+                    .organization_id
+                    .map(|value| value as i64)
+                    .unwrap_or(0),
                 entity_id: entity_id.to_string(),
             })
             .await
@@ -705,6 +709,10 @@ impl super::open_api::OpenMemoryService {
             .graph
             .list_entities(ListGraphEntitiesQuery {
                 tenant_id,
+                organization_id: context
+                    .organization_id
+                    .map(|value| value as i64)
+                    .unwrap_or(0),
                 space_id: space_filter.map(|value| value as i64),
                 entity_type: query.entity_type,
                 status: query.status,
@@ -871,6 +879,10 @@ impl super::open_api::OpenMemoryService {
             .graph
             .retrieve_edge(RetrieveGraphEdgeQuery {
                 tenant_id: tenant_id_i64,
+                organization_id: context
+                    .organization_id
+                    .map(|value| value as i64)
+                    .unwrap_or(0),
                 edge_id: edge_id.to_string(),
             })
             .await
@@ -898,6 +910,10 @@ impl super::open_api::OpenMemoryService {
             .graph
             .list_edges(ListGraphEdgesQuery {
                 tenant_id,
+                organization_id: context
+                    .organization_id
+                    .map(|value| value as i64)
+                    .unwrap_or(0),
                 space_id: space_filter.map(|value| value as i64),
                 relation_type: query.relation_type,
                 source_entity_id: query.source_entity_id,
@@ -1036,6 +1052,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn create_policy(
         &self,
+        organization_id: i64,
         cmd: CreatePolicyCommand,
     ) -> MemoryServiceResult<MemoryPolicy> {
         let tenant_id = platform::tenant_id_i64(cmd.tenant_id)?;
@@ -1056,7 +1073,7 @@ impl super::open_api::OpenMemoryService {
         let id = platform::next_numeric_id()?;
         let uuid = id.to_string();
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id, 0);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, organization_id);
         let journal = commercial_mutation_journal("policy", &uuid, "created")?;
         self.store
             .insert_policy_with_journal(
@@ -1075,18 +1092,20 @@ impl super::open_api::OpenMemoryService {
             .await
             .map_err(Self::map_store_error)?;
 
-        self.retrieve_policy(tenant_id as u64, &uuid).await
+        self.retrieve_policy(tenant_id as u64, organization_id, &uuid)
+            .await
     }
 
     pub async fn retrieve_policy(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         policy_id: &str,
     ) -> MemoryServiceResult<MemoryPolicy> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
         let row = self
             .store
-            .retrieve_policy(tenant_id_i64, policy_id)
+            .retrieve_policy(tenant_id_i64, organization_id, policy_id)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("policy not found"))?;
@@ -1095,6 +1114,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn list_policies(
         &self,
+        organization_id: i64,
         query: ListPoliciesQuery,
     ) -> MemoryServiceResult<MemoryPolicyList> {
         let tenant_id = platform::tenant_id_i64(query.tenant_id)?;
@@ -1103,6 +1123,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_policies(
                 tenant_id,
+                organization_id,
                 query.policy_type.as_deref(),
                 query.scope.as_deref(),
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
@@ -1132,6 +1153,7 @@ impl super::open_api::OpenMemoryService {
     pub async fn update_policy(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         policy_id: &str,
         cmd: UpdatePolicyCommand,
     ) -> MemoryServiceResult<MemoryPolicy> {
@@ -1140,7 +1162,9 @@ impl super::open_api::OpenMemoryService {
         // scope_ref convention applies: overlay the patch onto the stored row
         // before validating, so a patch cannot silently unanchor a
         // `memory.quota` policy from its tenant.
-        let existing = self.retrieve_policy(tenant_id, policy_id).await?;
+        let existing = self
+            .retrieve_policy(tenant_id, organization_id, policy_id)
+            .await?;
         let effective_type = cmd.policy_type.as_deref().unwrap_or(&existing.policy_type);
         let effective_scope = cmd.scope.as_deref().unwrap_or(&existing.scope);
         let effective_scope_ref = match &cmd.scope_ref {
@@ -1162,7 +1186,7 @@ impl super::open_api::OpenMemoryService {
                 MemoryServiceError::storage(format!("policy serialization failed: {error}"))
             })?;
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("policy", policy_id, "updated")?;
         let updated = self
             .store
@@ -1186,12 +1210,18 @@ impl super::open_api::OpenMemoryService {
             return Err(MemoryServiceError::not_found("policy not found"));
         }
 
-        self.retrieve_policy(tenant_id, policy_id).await
+        self.retrieve_policy(tenant_id, organization_id, policy_id)
+            .await
     }
 
-    pub async fn delete_policy(&self, tenant_id: u64, policy_id: &str) -> MemoryServiceResult<()> {
+    pub async fn delete_policy(
+        &self,
+        tenant_id: u64,
+        organization_id: i64,
+        policy_id: &str,
+    ) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("policy", policy_id, "deleted")?;
         let deleted = self
             .store
@@ -1210,18 +1240,19 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn create_policy_assignment(
         &self,
+        organization_id: i64,
         cmd: CreatePolicyAssignmentCommand,
     ) -> MemoryServiceResult<MemoryPolicyAssignment> {
         let tenant_id = platform::tenant_id_i64(cmd.tenant_id)?;
         let policy_id = self
             .store
-            .resolve_policy_internal_id(tenant_id, &cmd.policy_id)
+            .resolve_policy_internal_id(tenant_id, organization_id, &cmd.policy_id)
             .await
             .map_err(Self::map_store_error)?;
         let id = platform::next_numeric_id()?;
         let uuid = id.to_string();
 
-        let mutation_scope = system_commercial_mutation_scope(tenant_id, 0);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id, organization_id);
         let journal = commercial_mutation_journal("policy_assignment", &uuid, "created")?;
         self.store
             .insert_policy_assignment_with_journal(
@@ -1243,7 +1274,7 @@ impl super::open_api::OpenMemoryService {
             .await
             .map_err(Self::map_store_error)?;
 
-        self.retrieve_policy_assignment(tenant_id as u64, &uuid)
+        self.retrieve_policy_assignment(tenant_id as u64, organization_id, &uuid)
             .await
     }
 
@@ -1263,9 +1294,13 @@ impl super::open_api::OpenMemoryService {
         mut cmd: CreatePolicyAssignmentCommand,
     ) -> MemoryServiceResult<MemoryPolicyAssignment> {
         cmd.tenant_id = context.tenant_id;
+        let organization_id = context
+            .organization_id
+            .map(|value| value as i64)
+            .unwrap_or(0);
         self.assert_policy_assignment_target_authorized(&context, cmd.target_type, cmd.target_id)
             .await?;
-        self.create_policy_assignment(cmd).await
+        self.create_policy_assignment(organization_id, cmd).await
     }
 
     /// Authorize an actor-driven policy assignment target before it is stored
@@ -1304,12 +1339,13 @@ impl super::open_api::OpenMemoryService {
     pub async fn retrieve_policy_assignment(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         assignment_id: &str,
     ) -> MemoryServiceResult<MemoryPolicyAssignment> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
         let row = self
             .store
-            .retrieve_policy_assignment(tenant_id_i64, assignment_id)
+            .retrieve_policy_assignment(tenant_id_i64, organization_id, assignment_id)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("policy assignment not found"))?;
@@ -1318,6 +1354,7 @@ impl super::open_api::OpenMemoryService {
 
     pub async fn list_policy_assignments(
         &self,
+        organization_id: i64,
         query: ListPolicyAssignmentsQuery,
     ) -> MemoryServiceResult<MemoryPolicyAssignmentList> {
         let tenant_id = platform::tenant_id_i64(query.tenant_id)?;
@@ -1327,6 +1364,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_policy_assignments(
                 tenant_id,
+                organization_id,
                 target_type,
                 query.target_id.map(|value| value as i64),
                 query.policy_id.as_deref(),
@@ -1357,11 +1395,12 @@ impl super::open_api::OpenMemoryService {
     pub async fn update_policy_assignment(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         assignment_id: &str,
         cmd: UpdatePolicyAssignmentCommand,
     ) -> MemoryServiceResult<MemoryPolicyAssignment> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("policy_assignment", assignment_id, "updated")?;
         let updated = self
             .store
@@ -1385,7 +1424,7 @@ impl super::open_api::OpenMemoryService {
             return Err(MemoryServiceError::not_found("policy assignment not found"));
         }
 
-        self.retrieve_policy_assignment(tenant_id, assignment_id)
+        self.retrieve_policy_assignment(tenant_id, organization_id, assignment_id)
             .await
     }
 
@@ -1401,7 +1440,14 @@ impl super::open_api::OpenMemoryService {
         cmd: UpdatePolicyAssignmentCommand,
     ) -> MemoryServiceResult<MemoryPolicyAssignment> {
         let existing = self
-            .retrieve_policy_assignment(tenant_id, assignment_id)
+            .retrieve_policy_assignment(
+                tenant_id,
+                context
+                    .organization_id
+                    .map(|value| value as i64)
+                    .unwrap_or(0),
+                assignment_id,
+            )
             .await?;
         self.assert_policy_assignment_target_authorized(
             &context,
@@ -1409,17 +1455,26 @@ impl super::open_api::OpenMemoryService {
             existing.target_id,
         )
         .await?;
-        self.update_policy_assignment(tenant_id, assignment_id, cmd)
-            .await
+        self.update_policy_assignment(
+            tenant_id,
+            context
+                .organization_id
+                .map(|value| value as i64)
+                .unwrap_or(0),
+            assignment_id,
+            cmd,
+        )
+        .await
     }
 
     pub async fn delete_policy_assignment(
         &self,
         tenant_id: u64,
+        organization_id: i64,
         assignment_id: &str,
     ) -> MemoryServiceResult<()> {
         let tenant_id_i64 = platform::tenant_id_i64(tenant_id)?;
-        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, 0);
+        let mutation_scope = system_commercial_mutation_scope(tenant_id_i64, organization_id);
         let journal = commercial_mutation_journal("policy_assignment", assignment_id, "deleted")?;
         let deleted = self
             .store
@@ -1446,7 +1501,11 @@ impl super::open_api::OpenMemoryService {
     /// context (the query DTO's `tenant_id` is injected by the route), and the
     /// cursor is the opaque signed continuation token wrapping the `(day,
     /// metric)` position.
-    pub async fn list_usage(&self, query: ListUsageQuery) -> MemoryServiceResult<MemoryUsageList> {
+    pub async fn list_usage(
+        &self,
+        organization_id: i64,
+        query: ListUsageQuery,
+    ) -> MemoryServiceResult<MemoryUsageList> {
         let tenant_id = platform::tenant_id_i64(query.tenant_id)?;
         let page_size = platform::validated_page_size(query.page_size)?;
         let cursor = decode_usage_cursor(query.cursor.as_deref())?;
@@ -1454,6 +1513,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .list_usage_daily_for_tenant(
                 tenant_id,
+                organization_id,
                 cursor
                     .as_ref()
                     .map(|(day, metric)| (day.as_str(), metric.as_str())),
@@ -1527,12 +1587,12 @@ impl super::open_api::OpenMemoryService {
             .map_err(map_memory_spi_error)?;
         let policy_count = self
             .store
-            .count_policies_for_tenant(tenant_id)
+            .count_policies_for_tenant(tenant_id, 0)
             .await
             .map_err(Self::map_store_error)?;
         let assignment_count = self
             .store
-            .count_policy_assignments_for_tenant(tenant_id)
+            .count_policy_assignments_for_tenant(tenant_id, 0)
             .await
             .map_err(Self::map_store_error)?;
 
@@ -1573,6 +1633,7 @@ impl super::open_api::OpenMemoryService {
             .store
             .retrieve_tenant_preference_json(
                 tenant_id,
+                0,
                 None,
                 crate::implementation_migration::ACTIVE_IMPLEMENTATION_PROFILE_KEY,
             )
@@ -2272,7 +2333,7 @@ mod usage_list_tests {
         ] {
             let mut tx = store.begin_tx().await.expect("begin usage tx");
             store
-                .bump_usage_daily_on_tx(&mut tx, TENANT as i64, metric, delta, day)
+        .bump_usage_daily_on_tx(&mut tx, TENANT as i64, 0, metric, delta, day)
                 .await
                 .expect("charge usage fact");
             tx.commit().await.expect("commit usage tx");
@@ -2285,7 +2346,7 @@ mod usage_list_tests {
         let service = service_with_usage_facts().await;
 
         let first = service
-            .list_usage(ListUsageQuery {
+            .list_usage(0, ListUsageQuery {
                 tenant_id: TENANT,
                 cursor: None,
                 page_size: Some(2),
@@ -2310,7 +2371,7 @@ mod usage_list_tests {
             .expect("a full page owes a continuation cursor");
 
         let second = service
-            .list_usage(ListUsageQuery {
+            .list_usage(0, ListUsageQuery {
                 tenant_id: TENANT,
                 cursor: Some(next_cursor),
                 page_size: Some(2),
@@ -2336,7 +2397,7 @@ mod usage_list_tests {
     async fn forged_usage_cursor_is_a_client_validation_error() {
         let service = service_with_usage_facts().await;
         let error = service
-            .list_usage(ListUsageQuery {
+            .list_usage(0, ListUsageQuery {
                 tenant_id: TENANT,
                 cursor: Some("forged-cursor".to_string()),
                 page_size: None,

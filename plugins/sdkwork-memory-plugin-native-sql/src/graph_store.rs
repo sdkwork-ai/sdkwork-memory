@@ -129,16 +129,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_entity (
-              id, uuid, tenant_id, space_id, entity_type, canonical_name,
+              id, uuid, tenant_id, organization_id, space_id, entity_type, canonical_name,
               aliases_json, attributes_json, sensitivity_level, status,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(cmd.space_id)
         .bind(cmd.entity_type)
         .bind(cmd.canonical_name)
@@ -175,7 +176,7 @@ impl NativeSqlMemoryStore {
                 status = COALESCE(?, status),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(cmd.canonical_name)
@@ -185,6 +186,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.status)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(entity_uuid)
         .execute(&mut *tx)
         .await?;
@@ -207,17 +209,18 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_edge (
-              id, uuid, tenant_id, space_id, source_entity_id, target_entity_id,
+              id, uuid, tenant_id, organization_id, space_id, source_entity_id, target_entity_id,
               relation_type, source_memory_id, weight, status, valid_from,
               valid_to, metadata_json,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(cmd.space_id)
         .bind(cmd.source_entity_id)
         .bind(cmd.target_entity_id)
@@ -258,7 +261,7 @@ impl NativeSqlMemoryStore {
                 metadata_json = COALESCE(?, metadata_json),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(cmd.relation_type)
@@ -269,6 +272,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.metadata_json)
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(edge_uuid)
         .execute(&mut *tx)
         .await?;
@@ -293,11 +297,12 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_edge
             SET status = 'deleted', updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(&now)
         .bind(tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(edge_uuid)
         .execute(&mut *tx)
         .await?;
@@ -311,15 +316,17 @@ impl NativeSqlMemoryStore {
     pub async fn resolve_entity_internal_id(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         entity_uuid: &str,
     ) -> Result<i64, NativeSqlStoreError> {
-        self.resolve_entity_internal_id_in_space(tenant_id, entity_uuid, None)
+        self.resolve_entity_internal_id_in_space(tenant_id, organization_id, entity_uuid, None)
             .await
     }
 
     pub async fn resolve_entity_internal_id_in_space(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         entity_uuid: &str,
         expected_space_id: Option<i64>,
     ) -> Result<i64, NativeSqlStoreError> {
@@ -327,10 +334,11 @@ impl NativeSqlMemoryStore {
             r#"
             SELECT id, space_id
             FROM ai_entity
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(entity_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -353,22 +361,24 @@ impl NativeSqlMemoryStore {
 
     pub async fn insert_entity(
         &self,
+        organization_id: i64,
         cmd: InsertEntityCommand<'_>,
     ) -> Result<(), NativeSqlStoreError> {
         let now = now_text();
         sqlx::query(
             r#"
             INSERT INTO ai_entity (
-              id, uuid, tenant_id, space_id, entity_type, canonical_name,
+              id, uuid, tenant_id, organization_id, space_id, entity_type, canonical_name,
               aliases_json, attributes_json, sensitivity_level, status,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(organization_id)
         .bind(cmd.space_id)
         .bind(cmd.entity_type)
         .bind(cmd.canonical_name)
@@ -385,6 +395,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_entity(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         entity_uuid: &str,
     ) -> Result<Option<NativeSqlEntityRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -393,10 +404,11 @@ impl NativeSqlMemoryStore {
                    aliases_json, attributes_json, sensitivity_level, status,
                    created_at, updated_at, version
             FROM ai_entity
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(entity_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -407,6 +419,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_entities(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         entity_type: Option<&str>,
         status: Option<&str>,
@@ -429,6 +442,7 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_entity e
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND status <> 'deleted'
               AND (? IS NULL OR space_id = ?)
               AND (? IS NULL OR entity_type = ?)
@@ -438,7 +452,8 @@ impl NativeSqlMemoryStore {
                 OR (e.created_at, e.id) < (
                   SELECT e2.created_at, e2.id
                   FROM ai_entity e2
-                  WHERE e2.tenant_id = e.tenant_id AND e2.uuid = ?
+                  WHERE e2.tenant_id = e.tenant_id AND e2.organization_id = e.organization_id
+                    AND e2.uuid = ?
                 )
               )
               {sensitivity_sql}
@@ -448,6 +463,7 @@ impl NativeSqlMemoryStore {
         );
         let rows = sqlx::query(&sql)
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(space_id)
             .bind(space_id)
             .bind(entity_type)
@@ -467,6 +483,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_entity(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         entity_uuid: &str,
         cmd: UpdateEntityCommand<'_>,
     ) -> Result<bool, NativeSqlStoreError> {
@@ -481,7 +498,7 @@ impl NativeSqlMemoryStore {
                 status = COALESCE(?, status),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(cmd.canonical_name)
@@ -491,6 +508,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.status)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(entity_uuid)
         .execute(self.pool())
         .await?;
@@ -561,22 +579,27 @@ impl NativeSqlMemoryStore {
         links
     }
 
-    pub async fn insert_edge(&self, cmd: InsertEdgeCommand<'_>) -> Result<(), NativeSqlStoreError> {
+    pub async fn insert_edge(
+        &self,
+        organization_id: i64,
+        cmd: InsertEdgeCommand<'_>,
+    ) -> Result<(), NativeSqlStoreError> {
         let now = now_text();
         sqlx::query(
             r#"
             INSERT INTO ai_edge (
-              id, uuid, tenant_id, space_id, source_entity_id, target_entity_id,
+              id, uuid, tenant_id, organization_id, space_id, source_entity_id, target_entity_id,
               relation_type, source_memory_id, weight, status, valid_from,
               valid_to, metadata_json,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(cmd.id)
         .bind(cmd.uuid)
         .bind(cmd.tenant_id)
+        .bind(organization_id)
         .bind(cmd.space_id)
         .bind(cmd.source_entity_id)
         .bind(cmd.target_entity_id)
@@ -596,6 +619,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_edge(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         edge_uuid: &str,
     ) -> Result<Option<NativeSqlEdgeRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -629,10 +653,12 @@ impl NativeSqlMemoryStore {
             LEFT JOIN ai_record provenance
               ON provenance.id = edge.source_memory_id
              AND provenance.tenant_id = edge.tenant_id
-            WHERE edge.tenant_id = ? AND edge.uuid = ? AND edge.status <> 'deleted'
+            WHERE edge.tenant_id = ? AND edge.organization_id = ? AND edge.uuid = ?
+              AND edge.status <> 'deleted'
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(edge_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -642,6 +668,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_edges(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         relation_type: Option<&str>,
         source_entity_uuid: Option<&str>,
@@ -682,6 +709,7 @@ impl NativeSqlMemoryStore {
               ON provenance.id = edge.source_memory_id
              AND provenance.tenant_id = edge.tenant_id
             WHERE edge.tenant_id = ?
+              AND edge.organization_id = ?
               AND edge.status <> 'deleted'
               AND (? IS NULL OR edge.space_id = ?)
               AND (? IS NULL OR edge.relation_type = ?)
@@ -692,6 +720,7 @@ impl NativeSqlMemoryStore {
                   SELECT cursor_edge.created_at, cursor_edge.id
                   FROM ai_edge cursor_edge
                   WHERE cursor_edge.tenant_id = edge.tenant_id
+                    AND cursor_edge.organization_id = edge.organization_id
                     AND cursor_edge.uuid = ?
                 )
               )
@@ -700,6 +729,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .bind(space_id)
         .bind(relation_type)
@@ -717,6 +747,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_edge(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         edge_uuid: &str,
         cmd: UpdateEdgeCommand<'_>,
     ) -> Result<bool, NativeSqlStoreError> {
@@ -732,7 +763,7 @@ impl NativeSqlMemoryStore {
                 metadata_json = COALESCE(?, metadata_json),
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(cmd.relation_type)
@@ -743,6 +774,7 @@ impl NativeSqlMemoryStore {
         .bind(cmd.metadata_json)
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(edge_uuid)
         .execute(self.pool())
         .await?;
@@ -752,6 +784,7 @@ impl NativeSqlMemoryStore {
     pub async fn delete_edge(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         edge_uuid: &str,
     ) -> Result<bool, NativeSqlStoreError> {
         let now = now_text();
@@ -759,11 +792,12 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_edge
             SET status = 'deleted', updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND uuid = ? AND status <> 'deleted'
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND status <> 'deleted'
             "#,
         )
         .bind(&now)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(edge_uuid)
         .execute(self.pool())
         .await?;
@@ -963,7 +997,7 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
         &self,
         query: RetrieveGraphEntityQuery,
     ) -> sdkwork_memory_spi::MemorySpiResult<Option<GraphEntityRecord>> {
-        self.retrieve_entity(query.tenant_id, &query.entity_id)
+        self.retrieve_entity(query.tenant_id, query.organization_id, &query.entity_id)
             .await
             .map(|row| row.map(graph_entity_record))
             .map_err(|err| crate::store::port_error("MemoryGraphPort", err))
@@ -975,6 +1009,7 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
     ) -> sdkwork_memory_spi::MemorySpiResult<Vec<GraphEntityRecord>> {
         self.list_entities(
             query.tenant_id,
+            query.organization_id,
             query.space_id,
             query.entity_type.as_deref(),
             query.status.as_deref(),
@@ -1004,6 +1039,7 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
         let source_entity_id = self
             .resolve_entity_internal_id_in_space(
                 command.scope.tenant_id,
+                command.scope.organization_id.unwrap_or(0),
                 &command.source_entity_id,
                 Some(command.scope.space_id),
             )
@@ -1012,6 +1048,7 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
         let target_entity_id = self
             .resolve_entity_internal_id_in_space(
                 command.scope.tenant_id,
+                command.scope.organization_id.unwrap_or(0),
                 &command.target_entity_id,
                 Some(command.scope.space_id),
             )
@@ -1101,7 +1138,7 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
         &self,
         query: RetrieveGraphEdgeQuery,
     ) -> sdkwork_memory_spi::MemorySpiResult<Option<GraphEdgeRecord>> {
-        self.retrieve_edge(query.tenant_id, &query.edge_id)
+        self.retrieve_edge(query.tenant_id, query.organization_id, &query.edge_id)
             .await
             .map(|row| row.map(graph_edge_record))
             .map_err(|err| crate::store::port_error("MemoryGraphPort", err))
@@ -1113,6 +1150,7 @@ impl MemoryGraphPort for NativeSqlMemoryStore {
     ) -> sdkwork_memory_spi::MemorySpiResult<Vec<GraphEdgeRecord>> {
         self.list_edges(
             query.tenant_id,
+            query.organization_id,
             query.space_id,
             query.relation_type.as_deref(),
             query.source_entity_id.as_deref(),

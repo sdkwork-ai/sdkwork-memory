@@ -50,3 +50,8 @@ UPDATE ai_retrieval_hit SET organization_id = COALESCE((SELECT r.organization_id
 DROP INDEX IF EXISTS uk_ai_tenant_preference_scope;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_tenant_preference_scope
   ON ai_tenant_preference (tenant_id, organization_id, user_id, preference_key);
+
+-- Usage facts are aggregated per organization lane too.
+DROP INDEX IF EXISTS uk_ai_usage_daily_day_metric;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_usage_daily_day_metric
+  ON ai_usage_daily (tenant_id, organization_id, day, metric);

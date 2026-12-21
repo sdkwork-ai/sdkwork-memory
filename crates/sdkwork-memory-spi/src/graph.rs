@@ -216,18 +216,21 @@ pub struct DeleteGraphEdgeCommand {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetrieveGraphEntityQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub entity_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetrieveGraphEdgeQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub edge_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListGraphEntitiesQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub space_id: Option<i64>,
     pub entity_type: Option<String>,
     pub status: Option<String>,
@@ -239,6 +242,7 @@ pub struct ListGraphEntitiesQuery {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListGraphEdgesQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub space_id: Option<i64>,
     pub relation_type: Option<String>,
     pub source_entity_id: Option<String>,

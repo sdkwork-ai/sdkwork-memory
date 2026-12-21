@@ -848,6 +848,7 @@ impl NativeSqlMemoryStore {
         self.bump_usage_daily_on_tx(
             &mut tx,
             scope.tenant_id,
+            scope.organization_id.unwrap_or(0),
             crate::commercial_store::USAGE_METRIC_EVENT_CREATE,
             1,
             &crate::commercial_store::usage_day_text(),
@@ -3885,6 +3886,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_tenant_preference_json(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         user_id: Option<i64>,
         preference_key: &str,
     ) -> Result<Option<String>, NativeSqlStoreError> {
@@ -3893,10 +3895,11 @@ impl NativeSqlMemoryStore {
             r#"
             SELECT preference_json
             FROM ai_tenant_preference
-            WHERE tenant_id = ? AND user_id IS NOT DISTINCT FROM ? AND preference_key = ?
+            WHERE tenant_id = ? AND organization_id = ? AND user_id IS NOT DISTINCT FROM ? AND preference_key = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(bound_user_id)
         .bind(preference_key)
         .fetch_optional(&self.pool)
@@ -3909,6 +3912,7 @@ impl NativeSqlMemoryStore {
         &self,
         preference_id: i64,
         tenant_id: i64,
+        organization_id: i64,
         user_id: Option<i64>,
         preference_key: &str,
         preference_json: &str,
@@ -3918,10 +3922,10 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_tenant_preference (
-              id, tenant_id, user_id, preference_key, preference_json, created_at, updated_at, version
+              id, tenant_id, organization_id, user_id, preference_key, preference_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-            ON CONFLICT(tenant_id, user_id, preference_key) DO UPDATE SET
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+            ON CONFLICT(tenant_id, organization_id, user_id, preference_key) DO UPDATE SET
               preference_json = excluded.preference_json,
               updated_at = excluded.updated_at,
               version = ai_tenant_preference.version + 1
@@ -3929,6 +3933,7 @@ impl NativeSqlMemoryStore {
         )
         .bind(preference_id)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(bound_user_id)
         .bind(preference_key)
         .bind(preference_json)
@@ -4837,6 +4842,7 @@ impl NativeSqlMemoryStore {
         if let Err(error) = self
             .bump_usage_daily(
                 command.scope.tenant_id,
+                command.scope.organization_id.unwrap_or(0),
                 crate::commercial_store::USAGE_METRIC_RETRIEVAL_COUNT,
                 1,
             )

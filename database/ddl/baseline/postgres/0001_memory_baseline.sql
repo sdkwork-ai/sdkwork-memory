@@ -1205,7 +1205,7 @@ CREATE TABLE IF NOT EXISTS ai_usage_daily (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_usage_daily_day_metric
-  ON ai_usage_daily (tenant_id, day, metric);
+  ON ai_usage_daily (tenant_id, organization_id, day, metric);
 
 CREATE INDEX IF NOT EXISTS idx_ai_usage_daily_tenant_day
   ON ai_usage_daily (tenant_id, day);

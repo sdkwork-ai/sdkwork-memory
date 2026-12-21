@@ -119,7 +119,14 @@ async fn list_policy_assignments(
     let product = state.require_product()?;
     let context = require_app_context(context)?;
     query.tenant_id = context.tenant_id;
-    ok_page_json(product.list_policy_assignments(query).await)
+    ok_page_json(
+        product
+            .list_policy_assignments(
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
+                query,
+            )
+            .await,
+    )
 }
 
 async fn update_policy_assignment(

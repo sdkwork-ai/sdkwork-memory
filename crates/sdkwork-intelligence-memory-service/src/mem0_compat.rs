@@ -236,6 +236,10 @@ impl OpenMemoryService {
             .graph
             .retrieve_entity(RetrieveGraphEntityQuery {
                 tenant_id,
+                organization_id: context
+                    .organization_id
+                    .map(|value| value as i64)
+                    .unwrap_or(0),
                 entity_id: entity_id.clone(),
             })
             .await
@@ -275,6 +279,10 @@ impl OpenMemoryService {
                     .graph
                     .retrieve_entity(RetrieveGraphEntityQuery {
                         tenant_id,
+                        organization_id: context
+                            .organization_id
+                            .map(|value| value as i64)
+                            .unwrap_or(0),
                         entity_id,
                     })
                     .await

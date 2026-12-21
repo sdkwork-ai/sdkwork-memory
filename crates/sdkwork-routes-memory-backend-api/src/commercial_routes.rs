@@ -620,7 +620,7 @@ async fn create_policy(
         Err(problem) => return problem.into_response(),
     };
     cmd.tenant_id = context.tenant_id;
-    match product.create_policy(cmd).await {
+    match product.create_policy(context.organization_id as i64, cmd).await {
         Ok(policy) => success_created_resource_response(policy),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -640,7 +640,7 @@ async fn retrieve_policy(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.retrieve_policy(tenant_id, &policy_id).await {
+    match product.retrieve_policy(tenant_id, context.organization_id as i64, &policy_id).await {
         Ok(policy) => success_resource_response(policy),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -660,7 +660,7 @@ async fn list_policies(
         Err(problem) => return problem.into_response(),
     };
     query.tenant_id = context.tenant_id;
-    match product.list_policies(query).await {
+    match product.list_policies(context.organization_id as i64, query).await {
         Ok(list) => success_page_response(list),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -681,7 +681,7 @@ async fn update_policy(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.update_policy(tenant_id, &policy_id, cmd).await {
+    match product.update_policy(tenant_id, context.organization_id as i64, &policy_id, cmd).await {
         Ok(policy) => success_resource_response(policy),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -701,7 +701,7 @@ async fn delete_policy(
         Err(problem) => return problem.into_response(),
     };
     let tenant_id = context.tenant_id;
-    match product.delete_policy(tenant_id, &policy_id).await {
+    match product.delete_policy(tenant_id, context.organization_id as i64, &policy_id).await {
         Ok(()) => success_no_content_response(),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -723,7 +723,7 @@ async fn create_policy_assignment(
         Err(problem) => return problem.into_response(),
     };
     cmd.tenant_id = context.tenant_id;
-    match product.create_policy_assignment(cmd).await {
+    match product.create_policy_assignment(context.organization_id as i64, cmd).await {
         Ok(assignment) => success_created_resource_response(assignment),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -744,7 +744,7 @@ async fn retrieve_policy_assignment(
     };
     let tenant_id = context.tenant_id;
     match product
-        .retrieve_policy_assignment(tenant_id, &assignment_id)
+        .retrieve_policy_assignment(tenant_id, context.organization_id as i64, &assignment_id)
         .await
     {
         Ok(assignment) => success_resource_response(assignment),
@@ -766,7 +766,7 @@ async fn list_policy_assignments(
         Err(problem) => return problem.into_response(),
     };
     query.tenant_id = context.tenant_id;
-    match product.list_policy_assignments(query).await {
+    match product.list_policy_assignments(context.organization_id as i64, query).await {
         Ok(list) => success_page_response(list),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
@@ -788,7 +788,7 @@ async fn update_policy_assignment(
     };
     let tenant_id = context.tenant_id;
     match product
-        .update_policy_assignment(tenant_id, &assignment_id, cmd)
+        .update_policy_assignment(tenant_id, context.organization_id as i64, &assignment_id, cmd)
         .await
     {
         Ok(assignment) => success_resource_response(assignment),
@@ -811,7 +811,7 @@ async fn delete_policy_assignment(
     };
     let tenant_id = context.tenant_id;
     match product
-        .delete_policy_assignment(tenant_id, &assignment_id)
+        .delete_policy_assignment(tenant_id, context.organization_id as i64, &assignment_id)
         .await
     {
         Ok(()) => success_no_content_response(),
@@ -876,7 +876,10 @@ async fn list_usage(
         Err(problem) => return problem.into_response(),
     };
     query.tenant_id = context.tenant_id;
-    match product.list_usage(query).await {
+    match product
+        .list_usage(context.organization_id as i64, query)
+        .await
+    {
         Ok(list) => success_page_response(list),
         Err(error) => BackendApiProblem::from(error).into_response(),
     }
