@@ -304,6 +304,7 @@ impl OpenMemoryService {
                 .store
                 .list_mem_provider_bindings_for_tenant(
                     tenant_id,
+                    context.organization_id.map(|value| value as i64).unwrap_or(0),
                     sdkwork_utils_rust::MAX_LIST_PAGE_SIZE,
                     cursor.as_deref(),
                 )
@@ -1616,6 +1617,7 @@ impl MemoryOpenApi for OpenMemoryService {
                 self.store
                     .list_record_details_for_tenant(
                         tenant_id,
+                        context.organization_id.map(|value| value as i64).unwrap_or(0),
                         query.q.as_deref(),
                         page_size,
                         cursor.as_deref(),
@@ -1916,7 +1918,10 @@ impl MemoryOpenApi for OpenMemoryService {
         let started = std::time::Instant::now();
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         self.store
-            .ensure_default_retrieval_profile_for_tenant(tenant_id)
+            .ensure_default_retrieval_profile_for_tenant(
+                tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
+            )
             .await
             .map_err(Self::map_store_error)?;
 
@@ -1924,7 +1929,11 @@ impl MemoryOpenApi for OpenMemoryService {
             if let Some(profile_id) = request.retrieval_profile_id {
                 if let Some(row) = self
                     .store
-                    .retrieve_mem_retrieval_profile_for_tenant(tenant_id, &profile_id.to_string())
+                    .retrieve_mem_retrieval_profile_for_tenant(
+                        tenant_id,
+                        context.organization_id.map(|value| value as i64).unwrap_or(0),
+                        &profile_id.to_string(),
+                    )
                     .await
                     .map_err(Self::map_store_error)?
                 {
@@ -2513,6 +2522,7 @@ impl MemoryOpenApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_retrieval_trace_for_tenant(RetrieveMemoryRetrievalTraceForTenantQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 trace_id: retrieval_id.to_string(),
             })
             .await?
@@ -2768,7 +2778,11 @@ impl MemoryOpenApi for OpenMemoryService {
             let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
             let memory = self
                 .store
-                .retrieve_record_detail_for_tenant(tenant_id, &request.target_id.to_string())
+                .retrieve_record_detail_for_tenant(
+                    tenant_id,
+                    context.organization_id.map(|value| value as i64).unwrap_or(0),
+                    &request.target_id.to_string(),
+                )
                 .await
                 .map_err(Self::map_store_error)?
                 .ok_or_else(|| MemoryServiceError::not_found("memory not found"))?;
@@ -2780,6 +2794,7 @@ impl MemoryOpenApi for OpenMemoryService {
                 .runtime_data_plane
                 .retrieve_retrieval_trace_for_tenant(RetrieveMemoryRetrievalTraceForTenantQuery {
                     tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                     trace_id: request.target_id.to_string(),
                 })
                 .await?
@@ -2792,6 +2807,7 @@ impl MemoryOpenApi for OpenMemoryService {
                 .runtime_data_plane
                 .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                     tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                     candidate_id: request.target_id.to_string(),
                 })
                 .await?
@@ -2907,6 +2923,7 @@ impl MemoryOpenApi for OpenMemoryService {
         crate::job_worker::enqueue_learning_job(
             &self.store,
             tenant_id,
+            context.organization_id.map(|value| value as i64).unwrap_or(0),
             job_id,
             "extraction",
             Some(request.space_id),
@@ -2918,7 +2935,11 @@ impl MemoryOpenApi for OpenMemoryService {
 
         let row = self
             .store
-            .retrieve_learning_job_for_tenant(tenant_id, &job_id.to_string())
+            .retrieve_learning_job_for_tenant(
+                tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
+                &job_id.to_string(),
+            )
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| {
@@ -2941,6 +2962,7 @@ impl MemoryOpenApi for OpenMemoryService {
             .runtime_data_plane
             .list_candidates(ListMemoryCandidatesQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 space_id: Some(platform::space_id_i64(space_id)?),
                 page_size: page_size as u32,
                 cursor: platform::decode_list_cursor(query.cursor.as_deref())?,
@@ -2972,6 +2994,7 @@ impl MemoryOpenApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 candidate_id: candidate_id.to_string(),
             })
             .await?

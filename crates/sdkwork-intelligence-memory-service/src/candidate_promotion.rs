@@ -53,6 +53,7 @@ impl OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: scope.organization_id.unwrap_or(0),
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -131,6 +132,7 @@ impl OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: scope.organization_id.unwrap_or(0),
                 candidate_id: candidate_id.to_string(),
             })
             .await?

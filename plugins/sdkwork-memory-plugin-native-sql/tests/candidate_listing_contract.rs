@@ -78,6 +78,7 @@ async fn native_sql_candidate_listing_is_tenant_scoped_and_cursor_bounded() {
         &store,
         ListMemoryCandidatesQuery {
             tenant_id: 1,
+                organization_id: 0,
             space_id: Some(10),
             page_size: 2,
             cursor: None,
@@ -101,6 +102,7 @@ async fn native_sql_candidate_listing_is_tenant_scoped_and_cursor_bounded() {
         &store,
         ListMemoryCandidatesQuery {
             tenant_id: 1,
+                organization_id: 0,
             space_id: Some(10),
             page_size: 2,
             cursor: first_page.next_cursor,
@@ -123,6 +125,7 @@ async fn native_sql_candidate_listing_is_tenant_scoped_and_cursor_bounded() {
         &store,
         ListMemoryCandidatesQuery {
             tenant_id: 1,
+                organization_id: 0,
             space_id: Some(20),
             page_size: 20,
             cursor: None,
@@ -143,6 +146,7 @@ async fn native_sql_candidate_listing_is_tenant_scoped_and_cursor_bounded() {
         &store,
         ListMemoryCandidatesQuery {
             tenant_id: 2,
+                organization_id: 0,
             space_id: None,
             page_size: 20,
             cursor: None,
@@ -179,6 +183,7 @@ async fn native_sql_candidate_listing_clamps_invalid_provider_page_sizes() {
         &store,
         ListMemoryCandidatesQuery {
             tenant_id: 1,
+                organization_id: 0,
             space_id: Some(1),
             page_size: 0,
             cursor: None,

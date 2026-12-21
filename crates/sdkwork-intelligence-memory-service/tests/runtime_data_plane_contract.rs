@@ -831,6 +831,7 @@ async fn claimed_candidate_detail_capability_still_fails_closed_without_lookup()
     let error = plane
         .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
             tenant_id: 1,
+                organization_id: 0,
             candidate_id: "candidate-1".to_string(),
         })
         .await
@@ -848,6 +849,7 @@ async fn claimed_candidate_listing_capability_still_fails_closed_without_listing
     let error = plane
         .list_candidates(ListMemoryCandidatesQuery {
             tenant_id: 1,
+                organization_id: 0,
             space_id: Some(1),
             page_size: 20,
             cursor: None,

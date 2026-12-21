@@ -224,7 +224,7 @@ async fn postgres_store_claims_eval_runs_atomically() {
     let tenant_id = 100_001_i64;
     let eval_uuid = "pg-eval-claim-1";
     store
-        .insert_mem_eval_run(tenant_id, eval_uuid, "retrieval_quality", "queued", None)
+        .insert_mem_eval_run(tenant_id, 0, eval_uuid, "retrieval_quality", "queued", None)
         .await
         .expect("seed eval run");
 

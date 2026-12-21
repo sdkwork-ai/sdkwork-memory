@@ -836,13 +836,19 @@ async fn evaluate_claimed_run(
 ) -> Result<(&'static str, Option<String>, String), String> {
     let row = service
         .store
-        .retrieve_mem_eval_run_for_tenant(run.tenant_id, &run.eval_run_uuid)
+        .retrieve_mem_eval_run_for_tenant(
+            run.tenant_id,
+            run.organization_id,
+            &run.eval_run_uuid,
+        )
         .await
         .map_err(|error| error.to_string())?
         .ok_or_else(|| format!("claimed eval run {} no longer exists", run.eval_run_uuid))?;
     Ok(match run.eval_type.as_str() {
         "retrieval_quality" => {
-            match run_retrieval_quality_eval(service, run.tenant_id, &row).await {
+            match run_retrieval_quality_eval(service, run.tenant_id, run.organization_id, &row)
+                .await
+            {
                 Ok(output) => ("succeeded", Some(output.metrics), output.result),
                 Err(error) => (
                     "failed",
@@ -872,6 +878,7 @@ async fn evaluate_claimed_run(
 async fn run_retrieval_quality_eval(
     service: &OpenMemoryService,
     tenant_id: i64,
+    organization_id: i64,
     row: &NativeSqlEvalRunRow,
 ) -> Result<RetrievalQualityEvalOutput, String> {
     let config_json = row.result_json.as_deref().ok_or_else(|| {
@@ -898,7 +905,11 @@ async fn run_retrieval_quality_eval(
     if let Some(profile_id) = retrieval_profile_id {
         let profile_exists = service
             .store
-            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, &profile_id.to_string())
+            .retrieve_mem_retrieval_profile_for_tenant(
+                tenant_id,
+                organization_id,
+                &profile_id.to_string(),
+            )
             .await
             .map_err(|error| error.to_string())?
             .is_some();
@@ -1286,29 +1297,39 @@ async fn probe_provider_bindings(service: &OpenMemoryService) -> Result<(), Stri
 async fn probe_provider_bindings_locked(service: &OpenMemoryService) -> Result<(), String> {
     let page_size = sdkwork_utils_rust::MAX_LIST_PAGE_SIZE;
     let page_size_usize = usize::try_from(page_size).unwrap_or(200);
-    let mut tenant_cursor = None;
+    let mut scope_cursor: Option<(i64, i64)> = None;
     loop {
-        let tenants = service
+        let scopes = service
             .store
-            .list_tenant_ids_with_provider_bindings_page(tenant_cursor, page_size)
+            .list_provider_binding_scopes_page(
+                scope_cursor.map(|(tenant_id, _)| tenant_id),
+                scope_cursor.map(|(_, organization_id)| organization_id),
+                page_size,
+            )
             .await
             .map_err(|error| error.to_string())?;
-        let has_more_tenants = tenants.len() > page_size_usize;
-        for tenant_id in tenants.iter().take(page_size_usize).copied() {
+        let has_more_scopes = scopes.len() > page_size_usize;
+        for (tenant_id, organization_id) in scopes.iter().take(page_size_usize).copied() {
             let mut binding_cursor = None;
             loop {
                 let rows = service
                     .store
                     .list_mem_provider_bindings_for_tenant(
                         tenant_id,
+                        organization_id,
                         page_size,
                         binding_cursor.as_deref(),
                     )
                     .await
                     .map_err(|error| error.to_string())?;
                 let has_more_bindings = rows.len() > page_size_usize;
-                probe_provider_binding_batch(service, tenant_id, rows.iter().take(page_size_usize))
-                    .await;
+                probe_provider_binding_batch(
+                    service,
+                    tenant_id,
+                    organization_id,
+                    rows.iter().take(page_size_usize),
+                )
+                .await;
                 if !has_more_bindings {
                     break;
                 }
@@ -1317,10 +1338,10 @@ async fn probe_provider_bindings_locked(service: &OpenMemoryService) -> Result<(
                     .map(|row| row.binding_uuid.clone());
             }
         }
-        if !has_more_tenants {
+        if !has_more_scopes {
             break;
         }
-        tenant_cursor = tenants.get(page_size_usize.saturating_sub(1)).copied();
+        scope_cursor = scopes.get(page_size_usize.saturating_sub(1)).copied();
     }
     Ok(())
 }
@@ -1328,6 +1349,7 @@ async fn probe_provider_bindings_locked(service: &OpenMemoryService) -> Result<(
 async fn probe_provider_binding_batch<'a>(
     service: &OpenMemoryService,
     tenant_id: i64,
+    organization_id: i64,
     rows: impl Iterator<Item = &'a sdkwork_memory_plugin_native_sql::NativeSqlProviderBindingRow>,
 ) {
     let concurrency = usize::try_from(
@@ -1342,6 +1364,7 @@ async fn probe_provider_binding_batch<'a>(
                 .store
                 .update_mem_provider_binding_for_tenant(
                     tenant_id,
+                    organization_id,
                     &row.binding_uuid,
                     None,
                     None,
@@ -1357,6 +1380,7 @@ async fn probe_provider_binding_batch<'a>(
             {
                 tracing::warn!(
                     tenant_id,
+                    organization_id,
                     binding_id = %row.binding_uuid,
                     error = %error,
                     "provider health state update failed"
@@ -1413,6 +1437,7 @@ async fn probe_binding_endpoint(endpoint_ref: Option<&str>) -> String {
 pub async fn enqueue_learning_job(
     store: &NativeSqlMemoryStore,
     tenant_id: i64,
+    organization_id: i64,
     job_id: u64,
     job_type: &str,
     space_id: Option<u64>,
@@ -1422,6 +1447,7 @@ pub async fn enqueue_learning_job(
     store
         .insert_learning_job(InsertLearningJobCommand {
             tenant_id,
+            organization_id,
             job_uuid: &job_id.to_string(),
             space_id: platform::optional_u64_as_i64(space_id).ok().flatten(),
             job_type,
@@ -1733,7 +1759,7 @@ mod eval_tests {
             updated_at: platform::current_timestamp(),
         };
 
-        let output = run_retrieval_quality_eval(&service, 1, &row)
+        let output = run_retrieval_quality_eval(&service, 1, 0, &row)
             .await
             .expect("real retrieval eval");
         let metrics: Value = serde_json::from_str(&output.metrics).expect("metrics json");

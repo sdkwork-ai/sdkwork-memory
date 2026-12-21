@@ -119,6 +119,7 @@ impl OpenMemoryService {
     async fn resolve_space_list_cursor(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         cursor: Option<&str>,
     ) -> MemoryServiceResult<i64> {
         let Some(cursor) = cursor.map(str::trim).filter(|value| !value.is_empty()) else {
@@ -128,7 +129,7 @@ impl OpenMemoryService {
             return Ok(space_id);
         }
         self.store
-            .resolve_space_internal_id_by_uuid(tenant_id, cursor)
+            .resolve_space_internal_id_by_uuid(tenant_id, organization_id, cursor)
             .await
             .map_err(Self::map_store_error)?
             .ok_or_else(|| MemoryServiceError::validation("cursor is not a valid space cursor"))
@@ -327,12 +328,18 @@ impl OpenMemoryService {
     pub(crate) async fn load_governance_job<T: serde::de::DeserializeOwned>(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         job_id: u64,
         resource_type: &str,
     ) -> MemoryServiceResult<T> {
         let row = self
             .store
-            .retrieve_governance_job_for_tenant(tenant_id, &job_id.to_string(), resource_type)
+            .retrieve_governance_job_for_tenant(
+                tenant_id,
+                organization_id,
+                &job_id.to_string(),
+                resource_type,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("governance job not found"))?;
@@ -353,7 +360,12 @@ impl OpenMemoryService {
     ) -> MemoryServiceResult<T> {
         let row = self
             .store
-            .retrieve_governance_job_for_tenant(tenant_id, &job_id.to_string(), resource_type)
+            .retrieve_governance_job_for_tenant(
+                tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
+                &job_id.to_string(),
+                resource_type,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("governance job not found"))?;
@@ -603,6 +615,7 @@ impl MemoryAppApi for OpenMemoryService {
         let cursor_space_id = self
             .resolve_space_list_cursor(
                 tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
             )
             .await?;
@@ -682,7 +695,11 @@ impl MemoryAppApi for OpenMemoryService {
         .await?;
         match self
             .store
-            .retrieve_space_for_tenant(tenant_id, space_id as i64)
+            .retrieve_space_for_tenant(
+                tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
+                space_id as i64,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
         {
@@ -709,6 +726,7 @@ impl MemoryAppApi for OpenMemoryService {
             .store
             .update_space_record(
                 tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
                 space_id as i64,
                 Some(&request.display_name),
                 request.default_scope.as_deref(),
@@ -810,7 +828,11 @@ impl MemoryAppApi for OpenMemoryService {
         let memory_uuid = memory_id.to_string();
         let memory = self
             .store
-            .retrieve_record_detail_for_tenant(tenant_id, &memory_uuid)
+            .retrieve_record_detail_for_tenant(
+                tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
+                &memory_uuid,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("memory not found"))?;
@@ -1058,6 +1080,7 @@ impl MemoryAppApi for OpenMemoryService {
             .store
             .list_governance_jobs_for_tenant(
                 tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
                 "forget_job",
                 Some(actor_id.as_str()),
                 page_size,
@@ -1159,6 +1182,7 @@ impl MemoryAppApi for OpenMemoryService {
             .store
             .collect_export_payload_for_spaces(
                 tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
                 &space_ids,
                 request.include_events.unwrap_or(false),
                 sensitivity_scope,
@@ -1342,6 +1366,7 @@ impl MemoryAppApi for OpenMemoryService {
             .store
             .list_governance_jobs_for_tenant(
                 tenant_id,
+                context.organization_id.map(|value| value as i64).unwrap_or(0),
                 "export_job",
                 Some(actor_id.as_str()),
                 page_size,
@@ -1399,6 +1424,7 @@ impl MemoryAppApi for OpenMemoryService {
             .runtime_data_plane
             .list_candidates(ListMemoryCandidatesQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 space_id: Some(platform::space_id_i64(space_id)?),
                 page_size: page_size as u32,
                 cursor: platform::decode_list_cursor(query.cursor.as_deref())?,
@@ -1429,6 +1455,7 @@ impl MemoryAppApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -1481,6 +1508,7 @@ impl MemoryAppApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -1517,6 +1545,7 @@ impl MemoryAppApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id.map(|value| value as i64).unwrap_or(0),
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -1784,6 +1813,7 @@ impl MemoryBackendApi for OpenMemoryService {
         let cursor_space_id = self
             .resolve_space_list_cursor(
                 tenant_id,
+                context.organization_id as i64,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
             )
             .await?;
@@ -1900,6 +1930,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .store
             .list_open_api_events_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 query.space_id.map(|value| value as i64),
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
@@ -1945,6 +1976,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .runtime_data_plane
             .list_candidates(ListMemoryCandidatesQuery {
                 tenant_id,
+                organization_id: context.organization_id as i64,
                 space_id: query.space_id.map(platform::space_id_i64).transpose()?,
                 page_size: page_size as u32,
                 cursor: platform::decode_list_cursor(query.cursor.as_deref())?,
@@ -1976,6 +2008,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id as i64,
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -2041,6 +2074,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id as i64,
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -2068,6 +2102,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .runtime_data_plane
             .retrieve_candidate_detail(RetrieveMemoryCandidateDetailQuery {
                 tenant_id,
+                organization_id: context.organization_id as i64,
                 candidate_id: candidate_id.to_string(),
             })
             .await?
@@ -2095,6 +2130,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .store
             .list_retrieval_traces_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 query.space_id.map(|value| value as i64),
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
@@ -2122,7 +2158,11 @@ impl MemoryBackendApi for OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let trace = self
             .store
-            .retrieve_retrieval_trace_for_tenant(tenant_id, &trace_id.to_string())
+            .retrieve_retrieval_trace_for_tenant(
+                tenant_id,
+                context.organization_id as i64,
+                &trace_id.to_string(),
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("retrieval trace not found"))?;
@@ -2155,6 +2195,7 @@ impl MemoryBackendApi for OpenMemoryService {
             .store
             .list_audit_logs_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 query.action.as_deref(),
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),

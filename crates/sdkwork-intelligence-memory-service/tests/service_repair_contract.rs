@@ -193,6 +193,7 @@ async fn provider_health_summary_truncates_at_the_binding_cap_instead_of_failing
         store
             .insert_mem_provider_binding(
                 TENANT_ID as i64,
+                0,
                 &(9100 + index).to_string(),
                 "llm",
                 &format!("scripted-{index}"),
@@ -241,6 +242,7 @@ async fn provider_health_keeps_unknown_out_of_the_healthy_aggregate() {
         store
             .insert_mem_provider_binding(
                 TENANT_ID as i64,
+                0,
                 &(9200 + index).to_string(),
                 "llm",
                 &format!("scripted-{index}"),
@@ -274,6 +276,7 @@ async fn provider_health_keeps_unknown_out_of_the_healthy_aggregate() {
         store
             .insert_mem_provider_binding(
                 TENANT_ID as i64,
+                0,
                 &(9300 + index).to_string(),
                 "llm",
                 &format!("unobserved-{index}"),
@@ -422,9 +425,8 @@ async fn mem0_history_reports_truncation_against_the_page_bound() {
     assert!(!missing.truncated);
 }
 
-/// C8: the batch update keeps single-record semantics — per-item results in
-/// input order, shallow metadata merge, per-record NotFound for unknown ids —
-/// while authorizing and prechecking once per call, and a whole-call
+/// C8: the batch update keeps single-record semantics 鈥?per-item results in
+/// input order, shallow metadata merge, per-record NotFound for unknown ids 鈥?/// while authorizing and prechecking once per call, and a whole-call
 /// authorization failure fails every slot.
 #[tokio::test]
 async fn batch_memory_updates_keep_input_order_and_per_item_semantics() {

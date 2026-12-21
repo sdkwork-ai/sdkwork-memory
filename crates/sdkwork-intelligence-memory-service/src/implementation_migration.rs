@@ -1,4 +1,4 @@
-//! Implementation profile migration — switches tenant primary profile and rebuilds indexes.
+//! Implementation profile migration 鈥?switches tenant primary profile and rebuilds indexes.
 
 use sdkwork_memory_contract::{MemoryMigrationJobRequest, MemoryServiceError, MemoryServiceResult};
 use sdkwork_memory_plugin_native_sql::{
@@ -21,12 +21,13 @@ pub async fn execute_implementation_profile_migration(
     store: &NativeSqlMemoryStore,
     preference_id: i64,
     tenant_id: i64,
+    organization_id: i64,
     request: &MemoryMigrationJobRequest,
     active_runtime_profile_id: &str,
     active_runtime_implementation_kind: &str,
 ) -> MemoryServiceResult<serde_json::Value> {
     store
-        .ensure_default_implementation_profile_for_tenant(tenant_id)
+        .ensure_default_implementation_profile_for_tenant(tenant_id, organization_id)
         .await
         .map_err(map_native_sql_store_error)?;
 
@@ -48,7 +49,7 @@ pub async fn execute_implementation_profile_migration(
     }
 
     let source = store
-        .retrieve_mem_implementation_profile_for_tenant(tenant_id, &source_id)
+        .retrieve_mem_implementation_profile_for_tenant(tenant_id, organization_id, &source_id)
         .await
         .map_err(map_native_sql_store_error)?
         .ok_or_else(|| MemoryServiceError::not_found("source implementation profile not found"))?;
@@ -56,7 +57,7 @@ pub async fn execute_implementation_profile_migration(
         source.clone()
     } else {
         store
-            .retrieve_mem_implementation_profile_for_tenant(tenant_id, &target_id)
+            .retrieve_mem_implementation_profile_for_tenant(tenant_id, organization_id, &target_id)
             .await
             .map_err(map_native_sql_store_error)?
             .ok_or_else(|| {
@@ -106,6 +107,7 @@ pub async fn execute_implementation_profile_migration(
         .apply_implementation_profile_switch(ApplyImplementationProfileSwitchCommand {
             preference_id,
             tenant_id,
+            organization_id,
             source_id: &source_id,
             target_id: &target_id,
             demote_source_primary: source.role == "primary",
@@ -144,12 +146,13 @@ mod tests {
             .await
             .expect("migration test store must open");
         store
-            .ensure_default_implementation_profile_for_tenant(1)
+            .ensure_default_implementation_profile_for_tenant(1, 0)
             .await
             .unwrap();
         store
             .insert_mem_implementation_profile(
                 1,
+                0,
                 "2",
                 "search-first-eval",
                 "search_first",
@@ -164,6 +167,7 @@ mod tests {
         store
             .insert_mem_implementation_profile(
                 1,
+                0,
                 "3",
                 "local-embedded-qualified",
                 "local_embedded",
@@ -197,6 +201,7 @@ mod tests {
             &store,
             10_001,
             1,
+            0,
             &request("shadow"),
             "local-embedded-phase1",
             "local_embedded",
@@ -215,6 +220,7 @@ mod tests {
             &store,
             10_002,
             1,
+            0,
             &request("switch"),
             "local-embedded-phase1",
             "local_embedded",
@@ -236,6 +242,7 @@ mod tests {
             &store,
             10_003,
             1,
+            0,
             &matching_request,
             "local-embedded-phase1",
             "local_embedded",

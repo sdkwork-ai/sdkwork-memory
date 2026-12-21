@@ -1520,7 +1520,7 @@ impl super::open_api::OpenMemoryService {
         });
         let profile_count = self
             .store
-            .count_implementation_profiles_for_tenant(tenant_id)
+            .count_implementation_profiles_for_tenant(tenant_id, 0)
             .await
             .map_err(Self::map_store_error)?;
         let audit_count = self

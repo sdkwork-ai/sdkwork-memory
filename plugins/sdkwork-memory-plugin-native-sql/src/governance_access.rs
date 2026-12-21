@@ -34,16 +34,18 @@ impl NativeSqlMemoryStore {
                 message: "governance capability code must not be blank".to_string(),
             });
         }
+        let organization_id = query.scope.organization_id.unwrap_or(0);
 
         let mut transaction = self.pool().begin().await?;
         let space = sqlx::query(
             r#"
             SELECT id, organization_id, owner_subject_type, owner_subject_id, lifecycle_status
             FROM ai_space
-            WHERE tenant_id = ? AND id = ?
+            WHERE tenant_id = ? AND organization_id = ? AND id = ?
             "#,
         )
         .bind(query.scope.tenant_id)
+        .bind(organization_id)
         .bind(query.scope.space_id)
         .fetch_optional(&mut *transaction)
         .await?
@@ -73,12 +75,14 @@ impl NativeSqlMemoryStore {
                     SELECT COUNT(*)
                     FROM ai_subject
                     WHERE tenant_id = ?
+                      AND organization_id = ?
                       AND subject_ref = ?
                       AND status = 'active'
                       AND deleted_at IS NULL
                     "#,
                 )
                 .bind(query.scope.tenant_id)
+                .bind(organization_id)
                 .bind(&actor.subject_id)
                 .fetch_one(&mut *transaction)
                 .await?;
@@ -98,7 +102,9 @@ impl NativeSqlMemoryStore {
                  AND s.subject_ref = ?
                  AND s.status = 'active'
                  AND s.deleted_at IS NULL
+                 AND s.organization_id = ?
                 WHERE b.tenant_id = ?
+                  AND b.organization_id = ?
                   AND b.target_space_id = ?
                   AND b.deleted_at IS NULL
                 ORDER BY b.uuid ASC
@@ -108,7 +114,9 @@ impl NativeSqlMemoryStore {
             .bind(actor.subject_type.as_deref())
             .bind(actor.subject_type.as_deref())
             .bind(&actor.subject_id)
+            .bind(organization_id)
             .bind(query.scope.tenant_id)
+            .bind(organization_id)
             .bind(query.scope.space_id)
             .bind(fact_limit + 1)
             .fetch_all(&mut *transaction)
@@ -160,7 +168,9 @@ impl NativeSqlMemoryStore {
                  AND s.subject_ref = ?
                  AND s.status = 'active'
                  AND s.deleted_at IS NULL
+                 AND s.organization_id = ?
                 WHERE cb.tenant_id = ?
+                  AND cb.organization_id = ?
                   AND cb.capability_code = ?
                   AND cb.deleted_at IS NULL
                   AND (
@@ -174,7 +184,9 @@ impl NativeSqlMemoryStore {
             .bind(actor_subject_type)
             .bind(actor_subject_type)
             .bind(actor_subject_ref)
+            .bind(organization_id)
             .bind(query.scope.tenant_id)
+            .bind(organization_id)
             .bind(capability_code)
             .bind(query.scope.space_id)
             .bind(fact_limit + 1)

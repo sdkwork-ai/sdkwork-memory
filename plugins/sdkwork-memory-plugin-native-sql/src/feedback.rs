@@ -36,15 +36,16 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_feedback (
-              id, uuid, tenant_id, space_id, actor_id, target_type, target_id,
+              id, uuid, tenant_id, organization_id, space_id, actor_id, target_type, target_id,
               feedback_type, rating, comment, metadata_json, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(command.feedback_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(command.actor_id)
         .bind(command.target_type)

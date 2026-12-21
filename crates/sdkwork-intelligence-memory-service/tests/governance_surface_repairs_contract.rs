@@ -186,9 +186,9 @@ async fn forget_request_records_running_row_before_the_terminal_result() {
     assert_eq!(listed.items[0].state, "succeeded");
 
     // The running row exists on the audit surface, keyed to the same job, and
-    // carries the running state — exactly what a crashed sweep leaves behind.
+    // carries the running state 鈥?exactly what a crashed sweep leaves behind.
     let started = store
-        .list_audit_logs_for_tenant(TENANT_ID as i64, Some("forget.request.start"), 50, None)
+        .list_audit_logs_for_tenant(TENANT_ID as i64, 0, Some("forget.request.start"), 50, None)
         .await
         .unwrap();
     assert_eq!(started.len(), 1);
@@ -205,7 +205,7 @@ async fn forget_request_records_running_row_before_the_terminal_result() {
     assert_eq!(running_job["state"], "running");
 
     let completed = store
-        .list_audit_logs_for_tenant(TENANT_ID as i64, Some("forget.request.create"), 50, None)
+        .list_audit_logs_for_tenant(TENANT_ID as i64, 0, Some("forget.request.create"), 50, None)
         .await
         .unwrap();
     assert_eq!(completed.len(), 1);
@@ -235,7 +235,7 @@ async fn invalid_forget_request_leaves_no_running_row_behind() {
     assert_eq!(error.kind, MemoryServiceErrorKind::Validation);
     assert!(
         store
-            .list_audit_logs_for_tenant(TENANT_ID as i64, Some("forget.request.start"), 50, None,)
+            .list_audit_logs_for_tenant(TENANT_ID as i64, 0, Some("forget.request.start"), 50, None,)
             .await
             .unwrap()
             .is_empty(),
@@ -244,7 +244,7 @@ async fn invalid_forget_request_leaves_no_running_row_behind() {
 }
 
 /// D7: a sweep that matched nothing is a legal completed outcome (idempotent
-/// replay or no matches), answered as `succeeded` with its zero counts — not a
+/// replay or no matches), answered as `succeeded` with its zero counts 鈥?not a
 /// failure. Real faults return through the store error paths instead.
 #[tokio::test]
 async fn forget_request_with_no_matches_completes_as_succeeded() {
@@ -271,7 +271,7 @@ async fn forget_request_with_no_matches_completes_as_succeeded() {
 }
 
 /// D5: the operator's typed review reason reaches the persisted decision
-/// evidence — the candidate row's `decision_reason` on reject, and a
+/// evidence 鈥?the candidate row's `decision_reason` on reject, and a
 /// candidate-keyed audit row on approve (the index-rebuild precedent).
 #[tokio::test]
 async fn candidate_review_persists_the_operator_reason() {
@@ -367,6 +367,7 @@ async fn candidate_review_persists_the_operator_reason() {
     let review_audits = store
         .list_audit_logs_for_tenant(
             TENANT_ID as i64,
+            0,
             Some("memory.candidate.approved"),
             50,
             None,
@@ -385,8 +386,8 @@ async fn candidate_review_persists_the_operator_reason() {
     assert!(review["reviewerNote"].is_null());
 }
 
-/// D4: the trace read surfaces the stored row values — the trace's own
-/// creation timestamp and its recorded space — not read-time placeholders.
+/// D4: the trace read surfaces the stored row values 鈥?the trace's own
+/// creation timestamp and its recorded space 鈥?not read-time placeholders.
 #[tokio::test]
 async fn retrieval_trace_read_surfaces_the_stored_timestamp_and_space() {
     let store = store_with_owned_space().await;
@@ -425,7 +426,7 @@ async fn retrieval_trace_read_surfaces_the_stored_timestamp_and_space() {
         .trace_id;
 
     let stored = store
-        .retrieve_retrieval_trace_for_tenant(TENANT_ID as i64, &trace_id.to_string())
+        .retrieve_retrieval_trace_for_tenant(TENANT_ID as i64, 0, &trace_id.to_string())
         .await
         .unwrap()
         .expect("the retrieval trace must be persisted");
@@ -448,7 +449,7 @@ async fn retrieval_trace_read_surfaces_the_stored_timestamp_and_space() {
 }
 
 /// D6: the audit log mapping surfaces the row's own correlation and payload
-/// columns instead of hardcoded `None`s — the governance job rows written with
+/// columns instead of hardcoded `None`s 鈥?the governance job rows written with
 /// metadata come back with it.
 #[tokio::test]
 async fn audit_log_mapping_surfaces_row_metadata() {
@@ -695,7 +696,7 @@ async fn subject_scoped_capability_binding_denies_write_for_the_bound_actor() {
 }
 
 /// D2 (negative): a subject binding that targets a different subject never
-/// applies — the join must resolve the actor's own subject row, not just any
+/// applies 鈥?the join must resolve the actor's own subject row, not just any
 /// subject-targeted binding in the tenant.
 #[tokio::test]
 async fn subject_capability_binding_for_another_subject_does_not_apply() {
@@ -737,8 +738,7 @@ async fn subject_capability_binding_for_another_subject_does_not_apply() {
         .expect("another subject's capability deny must not apply to this actor");
 }
 
-/// D2b: phase-1 capability bindings may only target a space or a subject —
-/// `binding` and `memory` targets have no reviewed evaluator and are rejected
+/// D2b: phase-1 capability bindings may only target a space or a subject 鈥?/// `binding` and `memory` targets have no reviewed evaluator and are rejected
 /// with a typed validation error instead of being stored outside enforcement.
 #[tokio::test]
 async fn capability_binding_creation_rejects_phase1_unsupported_targets() {

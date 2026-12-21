@@ -117,10 +117,42 @@ pub(crate) fn sql_placeholders(count: usize) -> String {
 /// converges to the same schema as SQLite from this single entry. The
 /// initialization guard keys on this list's final entry, and the structural
 /// guard test asserts this list never trails the migrations directory.
-const POSTGRES_EMBEDDED_PHASE1_MIGRATIONS: &[(&str, &str)] = &[(
-    "baseline",
-    include_str!("../../../database/ddl/baseline/postgres/0001_memory_baseline.sql"),
-)];
+const POSTGRES_EMBEDDED_PHASE1_MIGRATIONS: &[(&str, &str)] = &[
+    (
+        "baseline",
+        include_str!("../../../database/ddl/baseline/postgres/0001_memory_baseline.sql"),
+    ),
+    (
+        "0001",
+        include_str!("../../../database/migrations/postgres/0001_organization_id_not_null.up.sql"),
+    ),
+    (
+        "0002",
+        include_str!(
+            "../../../database/migrations/postgres/0002_claim_order_and_keyset_indexes.up.sql"
+        ),
+    ),
+    (
+        "0003",
+        include_str!(
+            "../../../database/migrations/postgres/0003_hard_delete_cleanup_indexes.up.sql"
+        ),
+    ),
+    (
+        "0004",
+        include_str!("../../../database/migrations/postgres/0004_candidate_job_linkage.up.sql"),
+    ),
+    (
+        "0005",
+        include_str!("../../../database/migrations/postgres/0005_usage_daily.up.sql"),
+    ),
+    (
+        "0006",
+        include_str!(
+            "../../../database/migrations/postgres/0006_memory_organization_scope.up.sql"
+        ),
+    ),
+];
 
 /// Embedded SQLite compatibility bootstrap, applied in order. Appending a migration
 /// here automatically advances the initialization guard, which derives its key from
@@ -228,6 +260,12 @@ const SQLITE_EMBEDDED_PHASE1_MIGRATIONS: &[(&str, &str)] = &[
             "../../../tests/fixtures/database/sqlite/migrations/0018_usage_daily.up.sql"
         ),
     ),
+    (
+        "0019",
+        include_str!(
+            "../../../tests/fixtures/database/sqlite/migrations/0019_memory_organization_scope.up.sql"
+        ),
+    ),
 ];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -269,6 +307,7 @@ pub(crate) async fn create_record_open_api_on_tx(
           id,
           uuid,
           tenant_id,
+          organization_id,
           space_id,
           user_id,
           scope,
@@ -290,12 +329,13 @@ pub(crate) async fn create_record_open_api_on_tx(
           updated_at,
           version
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1.0, 1, 0, 0.5, 0.5, 'active', ?, ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1.0, 1, 0, 0.5, 0.5, 'active', ?, ?, ?, ?, ?, 1)
         "#,
     )
     .bind(row_id)
     .bind(memory_id)
     .bind(scope.tenant_id)
+    .bind(scope.organization_id.unwrap_or(0))
     .bind(scope.space_id)
     .bind(scope.user_id)
     .bind(scope_label)
@@ -582,6 +622,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               space_id,
               user_id,
               actor_type,
@@ -595,12 +636,13 @@ impl NativeSqlMemoryStore {
               ingestion_status,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(event_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(scope.user_id)
         .bind(actor_type)
@@ -711,6 +753,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               space_id,
               user_id,
               actor_type,
@@ -724,12 +767,13 @@ impl NativeSqlMemoryStore {
               ingestion_status,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(event_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(scope.user_id)
         .bind(actor_type)
@@ -835,6 +879,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               actor_type,
               actor_id,
               action,
@@ -843,12 +888,13 @@ impl NativeSqlMemoryStore {
               result,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(audit_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(actor_type)
         .bind(actor_id.as_deref())
         .bind(audit_action)
@@ -898,16 +944,18 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_open_api_event_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         event_id: &str,
     ) -> Result<Option<NativeSqlOpenApiEventRow>, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
             SELECT uuid, space_id, user_id, actor_type, actor_id, event_type, source_type, event_time, payload_json, payload_hash, ingestion_status, created_at
             FROM ai_event
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(event_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -934,6 +982,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_record_detail_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         memory_id: &str,
     ) -> Result<Option<NativeSqlMemoryRecordDetail>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -966,11 +1015,13 @@ impl NativeSqlMemoryStore {
             LEFT JOIN ai_record sub
               ON sub.id = r.superseded_by_memory_id AND sub.tenant_id = r.tenant_id
             WHERE r.tenant_id = ?
+              AND r.organization_id = ?
               AND r.uuid = ?
               AND r.status <> 'deleted'
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(memory_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -987,10 +1038,11 @@ impl NativeSqlMemoryStore {
             r#"
             SELECT uuid, space_id, user_id, actor_type, actor_id, event_type, source_type, event_time, payload_json, payload_hash, ingestion_status, created_at
             FROM ai_event
-            WHERE tenant_id = ? AND space_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND space_id = ? AND uuid = ?
             "#,
         )
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(event_id)
         .fetch_optional(&self.pool)
@@ -1206,12 +1258,14 @@ impl NativeSqlMemoryStore {
             LEFT JOIN ai_record sub
               ON sub.id = r.superseded_by_memory_id AND sub.tenant_id = r.tenant_id
             WHERE r.tenant_id = ?
+              AND r.organization_id = ?
               AND r.space_id = ?
               AND r.uuid = ?
               AND r.status <> 'deleted'
             "#,
         )
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(memory_id)
         .fetch_optional(&self.pool)
@@ -1231,6 +1285,7 @@ impl NativeSqlMemoryStore {
     ) -> Result<Vec<NativeSqlMemoryRecordDetail>, NativeSqlStoreError> {
         self.list_record_details_inner(
             scope.tenant_id,
+            scope.organization_id.unwrap_or(0),
             Some(scope.space_id),
             query,
             page_size,
@@ -1248,6 +1303,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_record_details_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         query: Option<&str>,
         page_size: i32,
         cursor: Option<&str>,
@@ -1256,6 +1312,7 @@ impl NativeSqlMemoryStore {
     ) -> Result<Vec<NativeSqlMemoryRecordDetail>, NativeSqlStoreError> {
         self.list_record_details_inner(
             tenant_id,
+            organization_id,
             None,
             query,
             page_size,
@@ -1269,6 +1326,7 @@ impl NativeSqlMemoryStore {
     async fn list_record_details_inner(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         query: Option<&str>,
         page_size: i32,
@@ -1330,6 +1388,7 @@ impl NativeSqlMemoryStore {
                 LEFT JOIN ai_record sub
                   ON sub.id = r.superseded_by_memory_id AND sub.tenant_id = r.tenant_id
                 WHERE r.tenant_id = ?
+                  AND r.organization_id = ?
                   {space_predicate}
                   AND r.status <> 'deleted'
                   AND (
@@ -1346,7 +1405,8 @@ impl NativeSqlMemoryStore {
                 LIMIT ?
                 "#
             ))
-            .bind(tenant_id);
+            .bind(tenant_id)
+            .bind(organization_id);
             if let Some(space_id) = space_id {
                 builder = builder.bind(space_id);
             }
@@ -1388,6 +1448,7 @@ impl NativeSqlMemoryStore {
                 LEFT JOIN ai_record sub
                   ON sub.id = r.superseded_by_memory_id AND sub.tenant_id = r.tenant_id
                 WHERE r.tenant_id = ?
+                  AND r.organization_id = ?
                   {space_predicate}
                   AND r.status <> 'deleted'
                   AND (
@@ -1407,7 +1468,8 @@ impl NativeSqlMemoryStore {
                 LIMIT ?
                 "#,
             ))
-            .bind(tenant_id);
+            .bind(tenant_id)
+            .bind(organization_id);
             if let Some(space_id) = space_id {
                 builder = builder.bind(space_id);
             }
@@ -1939,6 +2001,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               space_id,
               user_id,
               actor_type,
@@ -1952,12 +2015,13 @@ impl NativeSqlMemoryStore {
               ingestion_status,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'memory.event.appended', 'api', ?, ?, ?, 'internal', 'received', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'memory.event.appended', 'api', ?, ?, ?, 'internal', 'received', ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(event_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(scope.user_id)
         .bind(actor_type)
@@ -2411,6 +2475,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               actor_type,
               actor_id,
               action,
@@ -2419,12 +2484,13 @@ impl NativeSqlMemoryStore {
               result,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(audit_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(actor_type)
         .bind(actor_id.as_deref())
         .bind(action)
@@ -2616,19 +2682,20 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_record (
-              id, uuid, tenant_id, space_id, user_id, scope, memory_type,
+              id, uuid, tenant_id, organization_id, space_id, user_id, scope, memory_type,
               subject, predicate, object_text, canonical_text,
               confidence, evidence_count, contradiction_count,
               importance_score, recency_score,
               status, sensitivity_level, expires_at, metadata_json,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1.0, 1, 0, 0.5, 0.5, 'active', ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1.0, 1, 0, 0.5, 0.5, 'active', ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(memory_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(scope.space_id)
         .bind(scope.user_id)
         .bind(scope_label)
@@ -2657,16 +2724,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_outbox_event (
-              id, uuid, tenant_id, aggregate_type, aggregate_id,
+              id, uuid, tenant_id, organization_id, aggregate_type, aggregate_id,
               event_type, event_version, payload_json,
               publish_state, retry_count, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(&journal.outbox_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(&journal.aggregate_type)
         .bind(&journal.aggregate_id)
         .bind(&journal.event_type)
@@ -2693,15 +2761,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_audit_log (
-              id, uuid, tenant_id, actor_type, actor_id,
+              id, uuid, tenant_id,
+              organization_id, actor_type, actor_id,
               action, resource_type, resource_id, result, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(&journal.audit_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(actor_type)
         .bind(actor_id.as_deref())
         .bind(&journal.audit_action)
@@ -2784,6 +2854,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               memory_id,
               event_id,
               source_role,
@@ -2791,6 +2862,7 @@ impl NativeSqlMemoryStore {
               created_at
             )
             SELECT
+              ?,
               ?,
               ?,
               ?,
@@ -2813,6 +2885,7 @@ impl NativeSqlMemoryStore {
         .bind(self.next_row_id()?)
         .bind(command.source_id)
         .bind(command.scope.tenant_id)
+        .bind(command.scope.organization_id.unwrap_or(0))
         .bind(command.source_role)
         .bind(command.confidence_delta)
         .bind(now_text())
@@ -3114,6 +3187,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               actor_type,
               actor_id,
               action,
@@ -3123,12 +3197,13 @@ impl NativeSqlMemoryStore {
               metadata_json,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(audit_id)
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(actor_type)
         .bind(actor_id)
         .bind(action)
@@ -3152,6 +3227,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_governance_job_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         job_id: &str,
         resource_type: &str,
     ) -> Result<Option<NativeSqlGovernanceJobRow>, NativeSqlStoreError> {
@@ -3160,11 +3236,13 @@ impl NativeSqlMemoryStore {
             SELECT uuid, actor_id, resource_type, result, metadata_json, created_at
             FROM ai_audit_log
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND uuid = ?
               AND resource_type = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(job_id)
         .bind(resource_type)
         .fetch_optional(&self.pool)
@@ -3183,6 +3261,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_governance_jobs_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         resource_type: &str,
         actor_id: Option<&str>,
         page_size: i32,
@@ -3194,6 +3273,7 @@ impl NativeSqlMemoryStore {
             SELECT uuid, actor_id, resource_type, result, metadata_json, created_at
             FROM ai_audit_log AS current
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND resource_type = ?
               AND (? IS NULL OR actor_id = ?)
               AND (
@@ -3210,6 +3290,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(resource_type)
         .bind(actor_id)
         .bind(actor_id)
@@ -3235,6 +3316,7 @@ impl NativeSqlMemoryStore {
     pub async fn save_admin_config_entity(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         resource_type: &str,
         entity_id: &str,
         metadata_json: &str,
@@ -3246,6 +3328,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               actor_type,
               action,
               resource_type,
@@ -3254,12 +3337,13 @@ impl NativeSqlMemoryStore {
               metadata_json,
               created_at
             )
-            VALUES (?, ?, ?, 'system', 'admin.config.save', ?, ?, 'active', ?, ?)
+            VALUES (?, ?, ?, ?, 'system', 'admin.config.save', ?, ?, 'active', ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(audit_id)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(resource_type)
         .bind(entity_id)
         .bind(metadata_json)
@@ -3272,6 +3356,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_admin_config_entity(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         resource_type: &str,
         entity_id: &str,
     ) -> Result<Option<String>, NativeSqlStoreError> {
@@ -3280,6 +3365,7 @@ impl NativeSqlMemoryStore {
             SELECT metadata_json
             FROM ai_audit_log
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND resource_type = ?
               AND resource_id = ?
               AND action = 'admin.config.save'
@@ -3288,6 +3374,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(resource_type)
         .bind(entity_id)
         .fetch_optional(&self.pool)
@@ -3305,10 +3392,11 @@ impl NativeSqlMemoryStore {
             r#"
             SELECT uuid, action, resource_type, resource_id, result
             FROM ai_audit_log
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(audit_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -3399,6 +3487,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               aggregate_type,
               aggregate_id,
               event_type,
@@ -3408,12 +3497,13 @@ impl NativeSqlMemoryStore {
               created_at,
               updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(command.outbox_id)
         .bind(command.scope.tenant_id)
+        .bind(command.scope.organization_id.unwrap_or(0))
         .bind(command.aggregate_type)
         .bind(command.aggregate_id)
         .bind(command.event_type)
@@ -3483,10 +3573,11 @@ impl NativeSqlMemoryStore {
               published_at,
               retry_count
             FROM ai_outbox_event
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(outbox_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -4322,6 +4413,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               space_id,
               user_id,
               candidate_type,
@@ -4335,12 +4427,13 @@ impl NativeSqlMemoryStore {
               created_at,
               updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(&command.candidate_id)
         .bind(command.scope.tenant_id)
+        .bind(command.scope.organization_id.unwrap_or(0))
         .bind(command.scope.space_id)
         .bind(command.scope.user_id)
         .bind(&command.candidate_type)
@@ -4582,6 +4675,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               space_id,
               actor_id,
               query_text,
@@ -4593,12 +4687,13 @@ impl NativeSqlMemoryStore {
               metadata_json,
               created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(&command.trace_id)
         .bind(command.scope.tenant_id)
+        .bind(command.scope.organization_id.unwrap_or(0))
         .bind(command.scope.space_id)
         .bind(&command.actor_id)
         .bind(&command.query_text)
@@ -4764,12 +4859,14 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_retrieval_trace_lookup_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         trace_id: &str,
     ) -> Result<Option<TenantRetrievalTraceLookup>, NativeSqlStoreError> {
         let row = sqlx::query(
-            "SELECT space_id, created_at FROM ai_retrieval_trace WHERE tenant_id = ? AND uuid = ?",
+            "SELECT space_id, created_at FROM ai_retrieval_trace WHERE tenant_id = ? AND organization_id = ? AND uuid = ?",
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(trace_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -4783,7 +4880,7 @@ impl NativeSqlMemoryStore {
         let scope = MemoryScopeContext {
             tenant_id,
             space_id,
-            organization_id: None,
+            organization_id: Some(organization_id),
             user_id: None,
         };
         let trace = self.retrieve_retrieval_trace(&scope, trace_id).await?;
@@ -4797,14 +4894,17 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_retrieval_trace_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         trace_id: &str,
     ) -> Result<Option<MemoryRetrievalTrace>, NativeSqlStoreError> {
-        let row =
-            sqlx::query("SELECT space_id FROM ai_retrieval_trace WHERE tenant_id = ? AND uuid = ?")
-                .bind(tenant_id)
-                .bind(trace_id)
-                .fetch_optional(&self.pool)
-                .await?;
+        let row = sqlx::query(
+            "SELECT space_id FROM ai_retrieval_trace WHERE tenant_id = ? AND organization_id = ? AND uuid = ?",
+        )
+        .bind(tenant_id)
+        .bind(organization_id)
+        .bind(trace_id)
+        .fetch_optional(&self.pool)
+        .await?;
 
         let Some(row) = row else {
             return Ok(None);
@@ -4813,7 +4913,7 @@ impl NativeSqlMemoryStore {
         let scope = MemoryScopeContext {
             tenant_id,
             space_id: row.get("space_id"),
-            organization_id: None,
+            organization_id: Some(organization_id),
             user_id: None,
         };
         self.retrieve_retrieval_trace(&scope, trace_id).await
@@ -4826,6 +4926,7 @@ impl NativeSqlMemoryStore {
     ) -> Result<Option<MemoryRetrievalTrace>, NativeSqlStoreError> {
         let row = sqlx::query(retrieval_trace_select_sql())
             .bind(scope.tenant_id)
+            .bind(scope.organization_id.unwrap_or(0))
             .bind(scope.space_id)
             .bind(trace_id)
             .fetch_optional(&self.pool)
@@ -4924,10 +5025,11 @@ impl NativeSqlMemoryStore {
               published_at,
               retry_count
             FROM ai_outbox_event
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(scope.tenant_id)
+        .bind(scope.organization_id.unwrap_or(0))
         .bind(outbox_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -5153,6 +5255,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_retrieval_traces_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         page_size: i32,
         cursor: Option<&str>,
@@ -5165,6 +5268,7 @@ impl NativeSqlMemoryStore {
                 SELECT uuid, space_id, query_text, query_hash, result_count, degraded, created_at
                 FROM ai_retrieval_trace
                 WHERE tenant_id = ?
+                  AND organization_id = ?
                   AND space_id = ?
                   AND (
                     ? = ''
@@ -5172,7 +5276,7 @@ impl NativeSqlMemoryStore {
                     OR (created_at, id) < (
                       SELECT t2.created_at, t2.id
                       FROM ai_retrieval_trace t2
-                      WHERE t2.tenant_id = ? AND t2.uuid = ?
+                      WHERE t2.tenant_id = ? AND t2.organization_id = ? AND t2.uuid = ?
                       LIMIT 1
                     )
                   )
@@ -5181,9 +5285,11 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(space_id)
             .bind(cursor)
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5194,13 +5300,14 @@ impl NativeSqlMemoryStore {
                 SELECT uuid, space_id, query_text, query_hash, result_count, degraded, created_at
                 FROM ai_retrieval_trace
                 WHERE tenant_id = ?
+                  AND organization_id = ?
                   AND (
                     ? = ''
                     -- a purged cursor row ends the window (fail-closed)
                     OR (created_at, id) < (
                       SELECT t2.created_at, t2.id
                       FROM ai_retrieval_trace t2
-                      WHERE t2.tenant_id = ? AND t2.uuid = ?
+                      WHERE t2.tenant_id = ? AND t2.organization_id = ? AND t2.uuid = ?
                       LIMIT 1
                     )
                   )
@@ -5209,8 +5316,10 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor)
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor)
             .bind(page_size + 1)
             .fetch_all(&self.pool)
@@ -5340,16 +5449,18 @@ impl NativeSqlMemoryStore {
     pub async fn resolve_space_internal_id_by_uuid(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_uuid: &str,
     ) -> Result<Option<i64>, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
             SELECT id
             FROM ai_space
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -5497,6 +5608,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_space_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: i64,
     ) -> Result<Option<NativeSqlMemorySpaceRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -5504,10 +5616,11 @@ impl NativeSqlMemoryStore {
             SELECT id, uuid, tenant_id, organization_id, owner_subject_type, owner_subject_id, space_type,
                    display_name, default_scope, lifecycle_status, created_at, updated_at, version
             FROM ai_space
-            WHERE tenant_id = ? AND id = ?
+            WHERE tenant_id = ? AND organization_id = ? AND id = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -5556,11 +5669,14 @@ impl NativeSqlMemoryStore {
     pub async fn update_space_record(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: i64,
         display_name: Option<&str>,
         default_scope: Option<&str>,
     ) -> Result<Option<NativeSqlMemorySpaceRow>, NativeSqlStoreError> {
-        let existing = self.retrieve_space_for_tenant(tenant_id, space_id).await?;
+        let existing = self
+            .retrieve_space_for_tenant(tenant_id, organization_id, space_id)
+            .await?;
         let Some(existing) = existing else {
             return Ok(None);
         };
@@ -5573,23 +5689,26 @@ impl NativeSqlMemoryStore {
             r#"
             UPDATE ai_space
             SET display_name = ?, default_scope = ?, updated_at = ?, version = version + 1
-            WHERE tenant_id = ? AND id = ?
+            WHERE tenant_id = ? AND organization_id = ? AND id = ?
             "#,
         )
         .bind(display_name)
         .bind(default_scope)
         .bind(now_text())
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .execute(&self.pool)
         .await?;
 
-        self.retrieve_space_for_tenant(tenant_id, space_id).await
+        self.retrieve_space_for_tenant(tenant_id, organization_id, space_id)
+            .await
     }
 
     pub async fn list_open_api_events_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         page_size: i32,
         cursor: Option<&str>,
@@ -5601,7 +5720,7 @@ impl NativeSqlMemoryStore {
                 r#"
                 SELECT uuid, space_id, user_id, actor_type, actor_id, event_type, source_type, event_time, payload_json, payload_hash, ingestion_status, created_at
                 FROM ai_event
-                WHERE tenant_id = ? AND space_id = ?
+                WHERE tenant_id = ? AND organization_id = ? AND space_id = ?
                   AND (
                     ? = ''
                     OR (created_at, id) < (
@@ -5616,6 +5735,7 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(space_id)
             .bind(cursor)
             .bind(cursor)
@@ -5628,6 +5748,7 @@ impl NativeSqlMemoryStore {
                 SELECT uuid, space_id, user_id, actor_type, actor_id, event_type, source_type, event_time, payload_json, payload_hash, ingestion_status, created_at
                 FROM ai_event
                 WHERE tenant_id = ?
+                  AND organization_id = ?
                   AND (
                     ? = ''
                     OR (created_at, id) < (
@@ -5642,6 +5763,7 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor)
             .bind(cursor)
             .bind(page_size + 1)
@@ -5674,6 +5796,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_candidates_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         page_size: i32,
         cursor: Option<&str>,
@@ -5686,7 +5809,7 @@ impl NativeSqlMemoryStore {
                 SELECT uuid, space_id, candidate_type, memory_type, proposed_text, confidence,
                        decision_state, created_at, updated_at
                 FROM ai_candidate
-                WHERE tenant_id = ? AND space_id = ?
+                WHERE tenant_id = ? AND organization_id = ? AND space_id = ?
                   AND (
                     ? = ''
                     OR (created_at, id) < (
@@ -5701,6 +5824,7 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(space_id)
             .bind(cursor)
             .bind(cursor)
@@ -5714,6 +5838,7 @@ impl NativeSqlMemoryStore {
                        decision_state, created_at, updated_at
                 FROM ai_candidate
                 WHERE tenant_id = ?
+                  AND organization_id = ?
                   AND (
                     ? = ''
                     OR (created_at, id) < (
@@ -5728,6 +5853,7 @@ impl NativeSqlMemoryStore {
                 "#,
             )
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(cursor)
             .bind(cursor)
             .bind(page_size + 1)
@@ -5754,6 +5880,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_candidate_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         candidate_id: &str,
     ) -> Result<Option<NativeSqlCandidateRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -5761,10 +5888,11 @@ impl NativeSqlMemoryStore {
             SELECT uuid, space_id, candidate_type, memory_type, proposed_text, confidence,
                    decision_state, created_at, updated_at
             FROM ai_candidate
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(candidate_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -5785,6 +5913,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_candidate_detail_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         candidate_id: &str,
     ) -> Result<Option<NativeSqlCandidateDetailRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -5808,10 +5937,12 @@ impl NativeSqlMemoryStore {
              AND record.space_id = candidate.space_id
              AND record.status <> 'deleted'
             WHERE candidate.tenant_id = ?
+              AND candidate.organization_id = ?
               AND candidate.uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(candidate_id)
         .fetch_optional(&self.pool)
         .await?;
@@ -6002,6 +6133,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               memory_id,
               event_id,
               source_role,
@@ -6012,6 +6144,7 @@ impl NativeSqlMemoryStore {
               ?,
               ?,
               ?,
+              record.organization_id,
               record.id,
               event.id,
               ?,
@@ -6121,6 +6254,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_audit_logs_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         action: Option<&str>,
         page_size: i32,
         cursor: Option<&str>,
@@ -6133,6 +6267,7 @@ impl NativeSqlMemoryStore {
                    metadata_json, trace_id, reason, created_at
             FROM ai_audit_log
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND (? IS NULL OR action = ?)
               AND (
                 ? = ''
@@ -6148,6 +6283,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(action)
         .bind(action)
         .bind(cursor)
@@ -6228,7 +6364,11 @@ impl NativeSqlMemoryStore {
         scope: &MemoryScopeContext,
     ) -> Result<(), NativeSqlStoreError> {
         if self
-            .retrieve_space_for_tenant(scope.tenant_id, scope.space_id)
+            .retrieve_space_for_tenant(
+                scope.tenant_id,
+                scope.organization_id.unwrap_or(0),
+                scope.space_id,
+            )
             .await?
             .is_some()
         {
@@ -6680,7 +6820,11 @@ impl MemoryCandidateStorePort for NativeSqlMemoryStore {
         &self,
         query: RetrieveMemoryCandidateDetailQuery,
     ) -> MemorySpiResult<Option<MemoryCandidateDetail>> {
-        self.retrieve_candidate_detail_for_tenant(query.tenant_id, &query.candidate_id)
+        self.retrieve_candidate_detail_for_tenant(
+            query.tenant_id,
+            query.organization_id,
+            &query.candidate_id,
+        )
             .await
             .map_err(|err| port_error("MemoryCandidateStorePort", err))
             .map(|detail| {
@@ -6710,6 +6854,7 @@ impl MemoryCandidateStorePort for NativeSqlMemoryStore {
         let rows = self
             .list_candidates_for_tenant(
                 query.tenant_id,
+                query.organization_id,
                 query.space_id,
                 page_size,
                 query.cursor.as_deref(),
@@ -6931,14 +7076,18 @@ impl MemoryRetrievalTraceStorePort for NativeSqlMemoryStore {
         &self,
         query: RetrieveMemoryRetrievalTraceForTenantQuery,
     ) -> MemorySpiResult<Option<ScopedMemoryRetrievalTrace>> {
-        self.retrieve_retrieval_trace_lookup_for_tenant(query.tenant_id, &query.trace_id)
+        self.retrieve_retrieval_trace_lookup_for_tenant(
+            query.tenant_id,
+            query.organization_id,
+            &query.trace_id,
+        )
             .await
             .map(|lookup| {
                 lookup.map(|lookup| ScopedMemoryRetrievalTrace {
                     scope: MemoryScopeContext {
                         tenant_id: query.tenant_id,
                         space_id: lookup.space_id,
-                        organization_id: None,
+                        organization_id: Some(query.organization_id),
                         user_id: None,
                     },
                     trace: lookup.trace,
@@ -7453,7 +7602,7 @@ fn retrieval_trace_select_sql() -> &'static str {
       metadata_json,
       created_at
     FROM ai_retrieval_trace
-    WHERE tenant_id = ? AND space_id = ? AND uuid = ?
+    WHERE tenant_id = ? AND organization_id = ? AND space_id = ? AND uuid = ?
     "#
 }
 
@@ -7461,7 +7610,7 @@ impl NativeSqlMemoryStore {
     /// Decodes a boolean column, failing loudly on schema/type drift.
     ///
     /// A decode failure means the column is not the BOOLEAN (or 0/1 integer)
-    /// the writer produced — defaulting would silently flip
+    /// the writer produced 鈥?defaulting would silently flip
     /// degraded/truncated flags, so the drift propagates as a storage error
     /// (masked to a fixed detail at the API boundary) after the error log.
     fn decode_bool(
@@ -7679,7 +7828,7 @@ mod embedded_migration_guard_tests {
             .expect("sqlite embedded migration list is never empty");
         // Deliberately pinned: adding a fixture migration updates the list and
         // this expectation together, so the guard can never silently trail.
-        assert_eq!(*last_version, "0018");
+        assert_eq!(*last_version, "0019");
         assert!(!last_sql.is_empty());
     }
 
@@ -7688,7 +7837,7 @@ mod embedded_migration_guard_tests {
         let (last_version, last_sql) = POSTGRES_EMBEDDED_PHASE1_MIGRATIONS
             .last()
             .expect("postgres embedded migration list is never empty");
-        assert_eq!(*last_version, "baseline");
+        assert_eq!(*last_version, "0006");
         assert!(!last_sql.is_empty());
     }
 
@@ -7713,7 +7862,7 @@ mod embedded_migration_guard_tests {
     }
 
     /// Structural guard for the SQLite bootstrap: the embedded list must cover
-    /// exactly the fixture migrations on disk — a new fixture without an
+    /// exactly the fixture migrations on disk 鈥?a new fixture without an
     /// embedded entry (or vice versa) fails here instead of leaving test and
     /// production databases on divergent schemas.
     #[test]

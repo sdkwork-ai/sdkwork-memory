@@ -164,6 +164,7 @@ pub struct NativeSqlEvalRunRow {
 #[derive(Debug, Clone, Copy)]
 pub struct InsertMemoryEvalRunCommand<'a> {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub eval_run_uuid: &'a str,
     pub eval_type: &'a str,
     pub state: &'a str,
@@ -175,6 +176,7 @@ pub struct InsertMemoryEvalRunCommand<'a> {
 pub struct ApplyImplementationProfileSwitchCommand<'a> {
     pub preference_id: i64,
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub source_id: &'a str,
     pub target_id: &'a str,
     pub demote_source_primary: bool,
@@ -186,17 +188,22 @@ impl NativeSqlMemoryStore {
     pub async fn ensure_default_keyword_index_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
     ) -> Result<(), NativeSqlStoreError> {
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ai_index WHERE tenant_id = ?")
-            .bind(tenant_id)
-            .fetch_one(self.pool())
-            .await?;
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ai_index WHERE tenant_id = ? AND organization_id = ?",
+        )
+        .bind(tenant_id)
+        .bind(organization_id)
+        .fetch_one(self.pool())
+        .await?;
         if count == 0 {
             // Same idempotent-seeding race treatment as the implementation
             // profile above: a concurrent seeder's unique violation is fine.
             if let Err(error) = self
                 .insert_mem_index(
                     tenant_id,
+                    organization_id,
                     "1",
                     None,
                     "keyword",
@@ -223,6 +230,7 @@ impl NativeSqlMemoryStore {
     pub async fn insert_mem_index(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         index_uuid: &str,
         space_id: Option<i64>,
         index_kind: &str,
@@ -238,6 +246,7 @@ impl NativeSqlMemoryStore {
               id,
               uuid,
               tenant_id,
+              organization_id,
               space_id,
               index_kind,
               implementation_profile_id,
@@ -249,12 +258,13 @@ impl NativeSqlMemoryStore {
               updated_at,
               version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(index_uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .bind(index_kind)
         .bind(implementation_profile_id)
@@ -272,6 +282,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_mem_indexes_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         page_size: i32,
         cursor: Option<&str>,
@@ -285,6 +296,7 @@ impl NativeSqlMemoryStore {
                    last_rebuilt_at, created_at, updated_at, version
             FROM ai_index
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND (? IS NULL OR space_id = ?)
               AND (
                 ? = ''
@@ -292,7 +304,7 @@ impl NativeSqlMemoryStore {
                 OR (created_at, id) < (
                   SELECT i2.created_at, i2.id
                   FROM ai_index i2
-                  WHERE i2.tenant_id = ? AND i2.uuid = ? LIMIT 1
+                  WHERE i2.tenant_id = ? AND i2.organization_id = ? AND i2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -300,10 +312,12 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .bind(space_id)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(page_size + 1)
         .fetch_all(self.pool())
@@ -315,17 +329,19 @@ impl NativeSqlMemoryStore {
     pub async fn list_ai_indexes_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         page_size: i32,
         cursor: Option<&str>,
     ) -> Result<Vec<NativeSqlMemoryIndexRow>, NativeSqlStoreError> {
-        self.list_mem_indexes_for_tenant(tenant_id, space_id, page_size, cursor)
+        self.list_mem_indexes_for_tenant(tenant_id, organization_id, space_id, page_size, cursor)
             .await
     }
 
     pub async fn retrieve_mem_index_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         index_uuid: &str,
     ) -> Result<Option<NativeSqlMemoryIndexRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -334,10 +350,11 @@ impl NativeSqlMemoryStore {
                    schema_version, status, config_json,
                    last_rebuilt_at, created_at, updated_at, version
             FROM ai_index
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(index_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -349,6 +366,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_mem_index_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         index_uuid: &str,
         status: Option<&str>,
         config_json: Option<&str>,
@@ -357,7 +375,7 @@ impl NativeSqlMemoryStore {
         provider_binding_id: Option<Option<i64>>,
     ) -> Result<Option<NativeSqlMemoryIndexRow>, NativeSqlStoreError> {
         let existing = self
-            .retrieve_mem_index_for_tenant(tenant_id, index_uuid)
+            .retrieve_mem_index_for_tenant(tenant_id, organization_id, index_uuid)
             .await?
             .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
                 message: "memory index not found".to_string(),
@@ -377,7 +395,7 @@ impl NativeSqlMemoryStore {
                 provider_binding_id = ?,
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(status.unwrap_or(&existing.status))
@@ -387,11 +405,12 @@ impl NativeSqlMemoryStore {
         .bind(provider_binding_id)
         .bind(now_text())
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(index_uuid)
         .execute(self.pool())
         .await?;
 
-        self.retrieve_mem_index_for_tenant(tenant_id, index_uuid)
+        self.retrieve_mem_index_for_tenant(tenant_id, organization_id, index_uuid)
             .await
     }
 
@@ -399,15 +418,19 @@ impl NativeSqlMemoryStore {
     pub async fn ensure_default_retrieval_profile_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
     ) -> Result<(), NativeSqlStoreError> {
-        let count: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM ai_retrieval_profile WHERE tenant_id = ?")
-                .bind(tenant_id)
-                .fetch_one(self.pool())
-                .await?;
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ai_retrieval_profile WHERE tenant_id = ? AND organization_id = ?",
+        )
+        .bind(tenant_id)
+        .bind(organization_id)
+        .fetch_one(self.pool())
+        .await?;
         if count == 0 {
             self.insert_mem_retrieval_profile(
                 tenant_id,
+                organization_id,
                 "1",
                 None,
                 "keyword-default",
@@ -428,6 +451,7 @@ impl NativeSqlMemoryStore {
     pub async fn insert_mem_retrieval_profile(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         profile_uuid: &str,
         space_id: Option<i64>,
         name: &str,
@@ -442,16 +466,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_retrieval_profile (
-              id, uuid, tenant_id, space_id, name, strategy, retrievers_json,
+              id, uuid, tenant_id, organization_id, space_id, name, strategy, retrievers_json,
               fusion_policy_json, rerank_policy_json,
               top_k, context_budget_tokens, status, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(profile_uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .bind(name)
         .bind(strategy)
@@ -471,6 +496,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_mem_retrieval_profiles_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_id: Option<i64>,
         page_size: i32,
         cursor: Option<&str>,
@@ -484,6 +510,7 @@ impl NativeSqlMemoryStore {
                    top_k, context_budget_tokens, status, created_at, updated_at, version
             FROM ai_retrieval_profile
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND (? IS NULL OR space_id = ?)
               AND (
                 ? = ''
@@ -491,7 +518,7 @@ impl NativeSqlMemoryStore {
                 OR (created_at, id) < (
                   SELECT p2.created_at, p2.id
                   FROM ai_retrieval_profile p2
-                  WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1
+                  WHERE p2.tenant_id = ? AND p2.organization_id = ? AND p2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -499,10 +526,12 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(space_id)
         .bind(space_id)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(page_size + 1)
         .fetch_all(self.pool())
@@ -514,6 +543,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_mem_retrieval_profile_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         profile_uuid: &str,
     ) -> Result<Option<NativeSqlRetrievalProfileRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -522,10 +552,11 @@ impl NativeSqlMemoryStore {
                    fusion_policy_json, rerank_policy_json,
                    top_k, context_budget_tokens, status, created_at, updated_at, version
             FROM ai_retrieval_profile
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(profile_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -537,6 +568,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_mem_retrieval_profile_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         profile_uuid: &str,
         name: Option<&str>,
         strategy: Option<&str>,
@@ -548,7 +580,7 @@ impl NativeSqlMemoryStore {
         status: Option<&str>,
     ) -> Result<Option<NativeSqlRetrievalProfileRow>, NativeSqlStoreError> {
         let existing = self
-            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, profile_uuid)
+            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, organization_id, profile_uuid)
             .await?
             .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
                 message: "retrieval profile not found".to_string(),
@@ -574,7 +606,7 @@ impl NativeSqlMemoryStore {
                 status = ?,
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(name.unwrap_or(&existing.name))
@@ -587,22 +619,25 @@ impl NativeSqlMemoryStore {
         .bind(status.unwrap_or(&existing.status))
         .bind(now_text())
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(profile_uuid)
         .execute(self.pool())
         .await?;
 
-        self.retrieve_mem_retrieval_profile_for_tenant(tenant_id, profile_uuid)
+        self.retrieve_mem_retrieval_profile_for_tenant(tenant_id, organization_id, profile_uuid)
             .await
     }
 
     pub async fn ensure_default_implementation_profile_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
     ) -> Result<(), NativeSqlStoreError> {
         let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ai_implementation_profile WHERE tenant_id = ?",
+            "SELECT COUNT(*) FROM ai_implementation_profile WHERE tenant_id = ? AND organization_id = ?",
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .fetch_one(self.pool())
         .await?;
         if count == 0 {
@@ -624,6 +659,7 @@ impl NativeSqlMemoryStore {
             if let Err(error) = self
                 .insert_mem_implementation_profile(
                     tenant_id,
+                    organization_id,
                     "1",
                     name,
                     implementation_kind,
@@ -650,6 +686,7 @@ impl NativeSqlMemoryStore {
     pub async fn insert_mem_implementation_profile(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         profile_uuid: &str,
         name: &str,
         implementation_kind: &str,
@@ -662,16 +699,17 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_implementation_profile (
-              id, uuid, tenant_id, name, implementation_kind, role, status,
+              id, uuid, tenant_id, organization_id, name, implementation_kind, role, status,
               capability_json, config_json, rollout_json,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(profile_uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(name)
         .bind(implementation_kind)
         .bind(role)
@@ -689,15 +727,18 @@ impl NativeSqlMemoryStore {
     pub async fn count_implementation_profiles_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
     ) -> Result<i64, NativeSqlStoreError> {
         let row = sqlx::query(
             r#"
             SELECT COUNT(*) AS total
             FROM ai_implementation_profile
             WHERE tenant_id = ?
+              AND organization_id = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .fetch_one(self.pool())
         .await?;
         Ok(row.get("total"))
@@ -706,6 +747,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_mem_implementation_profiles_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         page_size: i32,
         cursor: Option<&str>,
     ) -> Result<Vec<NativeSqlImplementationProfileRow>, NativeSqlStoreError> {
@@ -718,13 +760,14 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_implementation_profile
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
                 OR (created_at, id) < (
                   SELECT p2.created_at, p2.id
                   FROM ai_implementation_profile p2
-                  WHERE p2.tenant_id = ? AND p2.uuid = ? LIMIT 1
+                  WHERE p2.tenant_id = ? AND p2.organization_id = ? AND p2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -732,8 +775,10 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(page_size + 1)
         .fetch_all(self.pool())
@@ -748,6 +793,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_mem_implementation_profile_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         profile_uuid: &str,
     ) -> Result<Option<NativeSqlImplementationProfileRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -756,10 +802,11 @@ impl NativeSqlMemoryStore {
                    config_json, rollout_json,
                    created_at, updated_at, version
             FROM ai_implementation_profile
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(profile_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -771,6 +818,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_mem_implementation_profile_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         profile_uuid: &str,
         name: Option<&str>,
         implementation_kind: Option<&str>,
@@ -781,7 +829,7 @@ impl NativeSqlMemoryStore {
         rollout_json: Option<Option<&str>>,
     ) -> Result<Option<NativeSqlImplementationProfileRow>, NativeSqlStoreError> {
         let existing = self
-            .retrieve_mem_implementation_profile_for_tenant(tenant_id, profile_uuid)
+            .retrieve_mem_implementation_profile_for_tenant(tenant_id, organization_id, profile_uuid)
             .await?
             .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
                 message: "implementation profile not found".to_string(),
@@ -806,7 +854,7 @@ impl NativeSqlMemoryStore {
                 rollout_json = ?,
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(name.unwrap_or(&existing.name))
@@ -818,11 +866,12 @@ impl NativeSqlMemoryStore {
         .bind(rollout_json.as_deref())
         .bind(now_text())
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(profile_uuid)
         .execute(self.pool())
         .await?;
 
-        self.retrieve_mem_implementation_profile_for_tenant(tenant_id, profile_uuid)
+        self.retrieve_mem_implementation_profile_for_tenant(tenant_id, organization_id, profile_uuid)
             .await
     }
 
@@ -843,11 +892,12 @@ impl NativeSqlMemoryStore {
                     status = 'active',
                     updated_at = ?,
                     version = version + 1
-                WHERE tenant_id = ? AND uuid = ? AND role = 'primary'
+                WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND role = 'primary'
                 "#,
             )
             .bind(&now)
             .bind(command.tenant_id)
+            .bind(command.organization_id)
             .bind(command.source_id)
             .execute(&mut *tx)
             .await?;
@@ -860,11 +910,12 @@ impl NativeSqlMemoryStore {
                 status = 'active',
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(&now)
         .bind(command.tenant_id)
+        .bind(command.organization_id)
         .bind(command.target_id)
         .execute(&mut *tx)
         .await?;
@@ -883,10 +934,10 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_tenant_preference (
-              id, tenant_id, user_id, preference_key, preference_json, created_at, updated_at, version
+              id, tenant_id, organization_id, user_id, preference_key, preference_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-            ON CONFLICT(tenant_id, user_id, preference_key) DO UPDATE SET
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+            ON CONFLICT(tenant_id, organization_id, user_id, preference_key) DO UPDATE SET
               preference_json = excluded.preference_json,
               updated_at = excluded.updated_at,
               version = ai_tenant_preference.version + 1
@@ -894,6 +945,7 @@ impl NativeSqlMemoryStore {
         )
         .bind(command.preference_id)
         .bind(command.tenant_id)
+        .bind(command.organization_id)
         .bind(bound_user_id)
         .bind(ACTIVE_IMPLEMENTATION_PROFILE_KEY)
         .bind(&preference_json)
@@ -910,6 +962,7 @@ impl NativeSqlMemoryStore {
     pub async fn insert_mem_provider_binding(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         binding_uuid: &str,
         provider_kind: &str,
         provider_code: &str,
@@ -925,17 +978,18 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_provider_binding (
-              id, uuid, tenant_id, provider_kind, provider_code, display_name,
+              id, uuid, tenant_id, organization_id, provider_kind, provider_code, display_name,
               endpoint_ref, secret_ref, model_ref,
               capabilities_json, config_json, health_state, last_health_at,
               created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(binding_uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(provider_kind)
         .bind(provider_code)
         .bind(display_name)
@@ -1029,9 +1083,45 @@ impl NativeSqlMemoryStore {
             .collect()
     }
 
+    /// Explicit `(tenant_id, organization_id)` lanes that hold provider
+    /// bindings, so the background health probe walks every lane without
+    /// merging rows from different organizations into one scan.
+    pub async fn list_provider_binding_scopes_page(
+        &self,
+        after_tenant_id: Option<i64>,
+        after_organization_id: Option<i64>,
+        page_size: i32,
+    ) -> Result<Vec<(i64, i64)>, NativeSqlStoreError> {
+        let page_size = page_size.clamp(1, sdkwork_utils_rust::MAX_LIST_PAGE_SIZE) as i64;
+        let tenant_after = after_tenant_id.unwrap_or(-1);
+        let organization_after = after_organization_id.unwrap_or(-1);
+        let rows = sqlx::query(
+            r#"
+            SELECT DISTINCT tenant_id, organization_id
+            FROM ai_provider_binding
+            WHERE tenant_id > ?
+               OR (tenant_id = ? AND organization_id > ?)
+            ORDER BY tenant_id ASC, organization_id ASC
+            LIMIT ?
+            "#,
+        )
+        .bind(tenant_after)
+        .bind(tenant_after)
+        .bind(organization_after)
+        .bind(page_size + 1)
+        .fetch_all(self.pool())
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.get("tenant_id"), row.get("organization_id")))
+            .collect())
+    }
+
     pub async fn list_mem_provider_bindings_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         page_size: i32,
         cursor: Option<&str>,
     ) -> Result<Vec<NativeSqlProviderBindingRow>, NativeSqlStoreError> {
@@ -1045,13 +1135,14 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_provider_binding
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
                 OR (created_at, id) < (
                   SELECT b2.created_at, b2.id
                   FROM ai_provider_binding b2
-                  WHERE b2.tenant_id = ? AND b2.uuid = ? LIMIT 1
+                  WHERE b2.tenant_id = ? AND b2.organization_id = ? AND b2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -1059,8 +1150,10 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(page_size + 1)
         .fetch_all(self.pool())
@@ -1072,6 +1165,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_mem_provider_binding_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         binding_uuid: &str,
     ) -> Result<Option<NativeSqlProviderBindingRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -1081,10 +1175,11 @@ impl NativeSqlMemoryStore {
                    capabilities_json, config_json, health_state, last_health_at,
                    created_at, updated_at, version
             FROM ai_provider_binding
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(binding_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -1096,6 +1191,7 @@ impl NativeSqlMemoryStore {
     pub async fn update_mem_provider_binding_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         binding_uuid: &str,
         display_name: Option<&str>,
         provider_code: Option<&str>,
@@ -1108,7 +1204,7 @@ impl NativeSqlMemoryStore {
         last_health_at: Option<Option<&str>>,
     ) -> Result<Option<NativeSqlProviderBindingRow>, NativeSqlStoreError> {
         let existing = self
-            .retrieve_mem_provider_binding_for_tenant(tenant_id, binding_uuid)
+            .retrieve_mem_provider_binding_for_tenant(tenant_id, organization_id, binding_uuid)
             .await?
             .ok_or_else(|| NativeSqlStoreError::InvariantViolation {
                 message: "provider binding not found".to_string(),
@@ -1144,7 +1240,7 @@ impl NativeSqlMemoryStore {
                 last_health_at = ?,
                 updated_at = ?,
                 version = version + 1
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(display_name.unwrap_or(&existing.display_name))
@@ -1158,17 +1254,19 @@ impl NativeSqlMemoryStore {
         .bind(last_health_at.as_deref())
         .bind(now_text())
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(binding_uuid)
         .execute(self.pool())
         .await?;
 
-        self.retrieve_mem_provider_binding_for_tenant(tenant_id, binding_uuid)
+        self.retrieve_mem_provider_binding_for_tenant(tenant_id, organization_id, binding_uuid)
             .await
     }
 
     pub async fn insert_mem_eval_run(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         eval_run_uuid: &str,
         eval_type: &str,
         state: &str,
@@ -1177,14 +1275,15 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_eval_run (
-              id, uuid, tenant_id, eval_type, state, metrics_json, created_at, updated_at
+              id, uuid, tenant_id, organization_id, eval_type, state, metrics_json, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(eval_run_uuid)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(eval_type)
         .bind(state)
         .bind(metrics_json)
@@ -1203,15 +1302,16 @@ impl NativeSqlMemoryStore {
         sqlx::query(
             r#"
             INSERT INTO ai_eval_run (
-              id, uuid, tenant_id, eval_type, state, dataset_ref, profile_ref,
+              id, uuid, tenant_id, organization_id, eval_type, state, dataset_ref, profile_ref,
               result_json, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(command.eval_run_uuid)
         .bind(command.tenant_id)
+        .bind(command.organization_id)
         .bind(command.eval_type)
         .bind(command.state)
         .bind(command.dataset_ref)
@@ -1227,6 +1327,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_mem_eval_runs_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         page_size: i32,
         cursor: Option<&str>,
     ) -> Result<Vec<NativeSqlEvalRunRow>, NativeSqlStoreError> {
@@ -1238,13 +1339,14 @@ impl NativeSqlMemoryStore {
                    result_json, started_at, finished_at, created_at, updated_at
             FROM ai_eval_run
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND (
                 ? = ''
                 -- a purged cursor row ends the window (fail-closed)
                 OR (created_at, id) < (
                   SELECT r2.created_at, r2.id
                   FROM ai_eval_run r2
-                  WHERE r2.tenant_id = ? AND r2.uuid = ? LIMIT 1
+                  WHERE r2.tenant_id = ? AND r2.organization_id = ? AND r2.uuid = ? LIMIT 1
                 )
               )
             ORDER BY created_at DESC, id DESC
@@ -1252,8 +1354,10 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(cursor)
         .bind(page_size + 1)
         .fetch_all(self.pool())
@@ -1265,6 +1369,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_mem_eval_run_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         eval_run_uuid: &str,
     ) -> Result<Option<NativeSqlEvalRunRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -1272,10 +1377,11 @@ impl NativeSqlMemoryStore {
             SELECT uuid, eval_type, state, dataset_ref, profile_ref, metrics_json,
                    result_json, started_at, finished_at, created_at, updated_at
             FROM ai_eval_run
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(eval_run_uuid)
         .fetch_optional(self.pool())
         .await?;

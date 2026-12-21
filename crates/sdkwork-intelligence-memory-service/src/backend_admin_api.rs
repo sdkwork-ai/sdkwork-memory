@@ -46,6 +46,7 @@ impl OpenMemoryService {
             .store
             .list_governance_jobs_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 resource_type,
                 None,
                 page_size,
@@ -403,6 +404,7 @@ impl OpenMemoryService {
     async fn save_governance_entity(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         resource_type: &str,
         entity_id: &str,
         entity: &impl Serialize,
@@ -411,7 +413,13 @@ impl OpenMemoryService {
             MemoryServiceError::storage(format!("governance entity encode failed: {error}"))
         })?;
         self.store
-            .save_admin_config_entity(tenant_id, resource_type, entity_id, &metadata)
+            .save_admin_config_entity(
+                tenant_id,
+                organization_id,
+                resource_type,
+                entity_id,
+                &metadata,
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)
     }
@@ -419,12 +427,13 @@ impl OpenMemoryService {
     async fn load_governance_entity<T: serde::de::DeserializeOwned>(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         resource_type: &str,
         entity_id: &str,
     ) -> MemoryServiceResult<T> {
         let metadata = self
             .store
-            .retrieve_admin_config_entity(tenant_id, resource_type, entity_id)
+            .retrieve_admin_config_entity(tenant_id, organization_id, resource_type, entity_id)
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("governance entity not found"))?;
@@ -441,13 +450,14 @@ impl OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let page_size = Self::page_size_from_query(&query)?;
         self.store
-            .ensure_default_keyword_index_for_tenant(tenant_id)
+            .ensure_default_keyword_index_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let rows = self
             .store
             .list_mem_indexes_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 Self::optional_space_id_i64(query.space_id)?,
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
@@ -485,6 +495,7 @@ impl OpenMemoryService {
         self.store
             .insert_mem_index(
                 tenant_id,
+                context.organization_id as i64,
                 &index_id,
                 Self::optional_space_id_i64(request.space_id)?,
                 &request.index_kind,
@@ -498,7 +509,7 @@ impl OpenMemoryService {
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_index_for_tenant(tenant_id, &index_id)
+            .retrieve_mem_index_for_tenant(tenant_id, context.organization_id as i64, &index_id)
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("created index could not be loaded"))?;
@@ -512,12 +523,12 @@ impl OpenMemoryService {
     ) -> MemoryServiceResult<MemoryIndex> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         self.store
-            .ensure_default_keyword_index_for_tenant(tenant_id)
+            .ensure_default_keyword_index_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_index_for_tenant(tenant_id, &index_id.to_string())
+            .retrieve_mem_index_for_tenant(tenant_id, context.organization_id as i64, &index_id.to_string())
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("memory index not found"))?;
@@ -543,6 +554,7 @@ impl OpenMemoryService {
             .store
             .update_mem_index_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 &index_id.to_string(),
                 request.status.as_deref(),
                 config_json.as_deref(),
@@ -570,6 +582,7 @@ impl OpenMemoryService {
             .store
             .update_mem_index_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 &index_id.to_string(),
                 Some("active"),
                 None,
@@ -582,7 +595,7 @@ impl OpenMemoryService {
             .ok_or_else(|| MemoryServiceError::not_found("memory index not found"))?;
         let index = Self::map_memory_index(&row)?;
         self.store
-            .ensure_default_keyword_index_for_tenant(tenant_id)
+            .ensure_default_keyword_index_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let rebuilt_records = if let Some(space_id) = row.space_id {
@@ -639,13 +652,14 @@ impl OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let page_size = Self::page_size_from_query(&query)?;
         self.store
-            .ensure_default_retrieval_profile_for_tenant(tenant_id)
+            .ensure_default_retrieval_profile_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let rows = self
             .store
             .list_mem_retrieval_profiles_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 Self::optional_space_id_i64(query.space_id)?,
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
@@ -684,6 +698,7 @@ impl OpenMemoryService {
         self.store
             .insert_mem_retrieval_profile(
                 tenant_id,
+                context.organization_id as i64,
                 &profile_id,
                 Self::optional_space_id_i64(request.space_id)?,
                 &request.name,
@@ -699,7 +714,7 @@ impl OpenMemoryService {
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, &profile_id)
+            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, context.organization_id as i64, &profile_id)
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("created profile could not be loaded"))?;
@@ -713,12 +728,12 @@ impl OpenMemoryService {
     ) -> MemoryServiceResult<MemoryRetrievalProfile> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         self.store
-            .ensure_default_retrieval_profile_for_tenant(tenant_id)
+            .ensure_default_retrieval_profile_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, &profile_id.to_string())
+            .retrieve_mem_retrieval_profile_for_tenant(tenant_id, context.organization_id as i64, &profile_id.to_string())
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("retrieval profile not found"))?;
@@ -743,6 +758,7 @@ impl OpenMemoryService {
             .store
             .update_mem_retrieval_profile_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 &profile_id.to_string(),
                 Some(request.name.as_str()),
                 Some(request.strategy.as_str()),
@@ -767,13 +783,14 @@ impl OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let page_size = Self::page_size_from_query(&query)?;
         self.store
-            .ensure_default_implementation_profile_for_tenant(tenant_id)
+            .ensure_default_implementation_profile_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let rows = self
             .store
             .list_mem_implementation_profiles_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
             )
@@ -808,6 +825,7 @@ impl OpenMemoryService {
         self.store
             .insert_mem_implementation_profile(
                 tenant_id,
+                context.organization_id as i64,
                 &profile_id,
                 &request.name,
                 &request.implementation_kind,
@@ -821,7 +839,7 @@ impl OpenMemoryService {
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_implementation_profile_for_tenant(tenant_id, &profile_id)
+            .retrieve_mem_implementation_profile_for_tenant(tenant_id, context.organization_id as i64, &profile_id)
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("created profile could not be loaded"))?;
@@ -835,12 +853,12 @@ impl OpenMemoryService {
     ) -> MemoryServiceResult<MemoryImplementationProfile> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         self.store
-            .ensure_default_implementation_profile_for_tenant(tenant_id)
+            .ensure_default_implementation_profile_for_tenant(tenant_id, context.organization_id as i64)
             .await
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_implementation_profile_for_tenant(tenant_id, &profile_id.to_string())
+            .retrieve_mem_implementation_profile_for_tenant(tenant_id, context.organization_id as i64, &profile_id.to_string())
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("implementation profile not found"))?;
@@ -862,6 +880,7 @@ impl OpenMemoryService {
             .store
             .update_mem_implementation_profile_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 &profile_id.to_string(),
                 Some(request.name.as_str()),
                 Some(request.implementation_kind.as_str()),
@@ -888,6 +907,7 @@ impl OpenMemoryService {
             .store
             .list_mem_provider_bindings_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
             )
@@ -920,6 +940,7 @@ impl OpenMemoryService {
         self.store
             .insert_mem_provider_binding(
                 tenant_id,
+                context.organization_id as i64,
                 &binding_id,
                 &request.provider_kind,
                 &request.provider_code,
@@ -936,7 +957,7 @@ impl OpenMemoryService {
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_provider_binding_for_tenant(tenant_id, &binding_id)
+            .retrieve_mem_provider_binding_for_tenant(tenant_id, context.organization_id as i64, &binding_id)
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("created binding could not be loaded"))?;
@@ -956,6 +977,7 @@ impl OpenMemoryService {
             .store
             .update_mem_provider_binding_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 &binding_id.to_string(),
                 Some(request.display_name.as_str()),
                 Some(request.provider_code.as_str()),
@@ -984,6 +1006,7 @@ impl OpenMemoryService {
             .store
             .list_mem_eval_runs_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 page_size,
                 platform::decode_list_cursor(query.cursor.as_deref())?.as_deref(),
             )
@@ -1022,7 +1045,7 @@ impl OpenMemoryService {
             })?;
             let profile_exists = self
                 .store
-                .retrieve_mem_retrieval_profile_for_tenant(tenant_id, &profile_id.to_string())
+                .retrieve_mem_retrieval_profile_for_tenant(tenant_id, context.organization_id as i64, &profile_id.to_string())
                 .await
                 .map_err(OpenMemoryService::map_store_error)?
                 .is_some();
@@ -1044,6 +1067,7 @@ impl OpenMemoryService {
         self.store
             .insert_mem_eval_run_request(InsertMemoryEvalRunCommand {
                 tenant_id,
+                organization_id: context.organization_id as i64,
                 eval_run_uuid: &eval_run_id,
                 eval_type,
                 state: "accepted",
@@ -1055,7 +1079,7 @@ impl OpenMemoryService {
             .map_err(OpenMemoryService::map_store_error)?;
         let row = self
             .store
-            .retrieve_mem_eval_run_for_tenant(tenant_id, &eval_run_id)
+            .retrieve_mem_eval_run_for_tenant(tenant_id, context.organization_id as i64, &eval_run_id)
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::storage("created eval run could not be loaded"))?;
@@ -1070,7 +1094,7 @@ impl OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         let row = self
             .store
-            .retrieve_mem_eval_run_for_tenant(tenant_id, &eval_run_id.to_string())
+            .retrieve_mem_eval_run_for_tenant(tenant_id, context.organization_id as i64, &eval_run_id.to_string())
             .await
             .map_err(OpenMemoryService::map_store_error)?
             .ok_or_else(|| MemoryServiceError::not_found("eval run not found"))?;
@@ -1089,8 +1113,14 @@ impl OpenMemoryService {
         )
         .await?;
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
-        self.save_governance_entity(tenant_id, RT_EXTRACTION_JOB, &job.job_id.to_string(), &job)
-            .await?;
+        self.save_governance_entity(
+            tenant_id,
+            context.organization_id as i64,
+            RT_EXTRACTION_JOB,
+            &job.job_id.to_string(),
+            &job,
+        )
+        .await?;
         Ok(job)
     }
 
@@ -1102,14 +1132,23 @@ impl OpenMemoryService {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
         if let Some(row) = self
             .store
-            .retrieve_learning_job_for_tenant(tenant_id, &job_id.to_string())
+            .retrieve_learning_job_for_tenant(
+                tenant_id,
+                context.organization_id as i64,
+                &job_id.to_string(),
+            )
             .await
             .map_err(OpenMemoryService::map_store_error)?
         {
             return crate::job_worker::learning_job_from_row(&row);
         }
-        self.load_governance_entity(tenant_id, RT_EXTRACTION_JOB, &job_id.to_string())
-            .await
+        self.load_governance_entity(
+            tenant_id,
+            context.organization_id as i64,
+            RT_EXTRACTION_JOB,
+            &job_id.to_string(),
+        )
+        .await
     }
 
     pub(crate) async fn backend_list_extraction_jobs(
@@ -1124,6 +1163,7 @@ impl OpenMemoryService {
             .store
             .list_learning_jobs_for_tenant(
                 tenant_id,
+                context.organization_id as i64,
                 "extraction",
                 space_id,
                 page_size,
@@ -1204,7 +1244,14 @@ impl OpenMemoryService {
         job_id: u64,
     ) -> MemoryServiceResult<MemoryLearningJob> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
-        Self::load_governance_job(self, tenant_id, job_id, RT_CONSOLIDATION_JOB).await
+        Self::load_governance_job(
+            self,
+            tenant_id,
+            context.organization_id as i64,
+            job_id,
+            RT_CONSOLIDATION_JOB,
+        )
+        .await
     }
 
     pub(crate) async fn backend_create_retention_job(
@@ -1267,7 +1314,14 @@ impl OpenMemoryService {
         job_id: u64,
     ) -> MemoryServiceResult<MemoryLearningJob> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
-        Self::load_governance_job(self, tenant_id, job_id, RT_RETENTION_JOB).await
+        Self::load_governance_job(
+            self,
+            tenant_id,
+            context.organization_id as i64,
+            job_id,
+            RT_RETENTION_JOB,
+        )
+        .await
     }
 
     pub(crate) async fn backend_create_migration_job(
@@ -1288,6 +1342,7 @@ impl OpenMemoryService {
                 &self.store,
                 preference_id,
                 tenant_id,
+                context.organization_id as i64,
                 &request,
                 &self.core_runtime.profile().profile_id,
                 self.active_implementation_kind_code(),
@@ -1318,7 +1373,14 @@ impl OpenMemoryService {
         job_id: u64,
     ) -> MemoryServiceResult<MemoryLearningJob> {
         let tenant_id = platform::tenant_id_i64(context.tenant_id)?;
-        Self::load_governance_job(self, tenant_id, job_id, RT_MIGRATION_JOB).await
+        Self::load_governance_job(
+            self,
+            tenant_id,
+            context.organization_id as i64,
+            job_id,
+            RT_MIGRATION_JOB,
+        )
+        .await
     }
 
     pub(crate) async fn backend_supersede_memory(

@@ -43,6 +43,7 @@ pub struct NativeSqlLearningJobRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeSqlClaimedEvalRun {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub eval_run_uuid: String,
     pub eval_type: String,
     pub lease_owner: String,
@@ -52,6 +53,7 @@ pub struct NativeSqlClaimedEvalRun {
 
 pub struct InsertLearningJobCommand<'a> {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub job_uuid: &'a str,
     pub space_id: Option<i64>,
     pub job_type: &'a str,
@@ -97,15 +99,16 @@ impl NativeSqlMemoryStore {
         let insert_result = sqlx::query(
             r#"
             INSERT INTO ai_learning_job (
-              id, uuid, tenant_id, space_id, job_type, state, priority,
+              id, uuid, tenant_id, organization_id, space_id, job_type, state, priority,
               idempotency_key, input_json, created_at, updated_at, version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             "#,
         )
         .bind(self.next_row_id()?)
         .bind(command.job_uuid)
         .bind(command.tenant_id)
+        .bind(command.organization_id)
         .bind(command.space_id)
         .bind(command.job_type)
         .bind(command.state)
@@ -472,6 +475,7 @@ impl NativeSqlMemoryStore {
     pub async fn retrieve_learning_job_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         job_uuid: &str,
     ) -> Result<Option<NativeSqlLearningJobRow>, NativeSqlStoreError> {
         let row = sqlx::query(
@@ -482,10 +486,11 @@ impl NativeSqlMemoryStore {
                    lease_owner, lease_token, lease_expires_at,
                    created_at, updated_at, version
             FROM ai_learning_job
-            WHERE tenant_id = ? AND uuid = ?
+            WHERE tenant_id = ? AND organization_id = ? AND uuid = ?
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(job_uuid)
         .fetch_optional(self.pool())
         .await?;
@@ -495,6 +500,7 @@ impl NativeSqlMemoryStore {
     pub async fn list_learning_jobs_for_tenant(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         job_type: &str,
         space_id: Option<i64>,
         page_size: i32,
@@ -510,6 +516,7 @@ impl NativeSqlMemoryStore {
                    created_at, updated_at, version
             FROM ai_learning_job AS current
             WHERE tenant_id = ?
+              AND organization_id = ?
               AND job_type = ?
               AND (? IS NULL OR space_id = ?)
               AND (
@@ -526,6 +533,7 @@ impl NativeSqlMemoryStore {
             "#,
         )
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(job_type)
         .bind(space_id)
         .bind(space_id)
@@ -573,8 +581,35 @@ impl NativeSqlMemoryStore {
         if updated.rows_affected() == 0 {
             return Ok(None);
         }
-        self.retrieve_learning_job_for_tenant(command.tenant_id, command.job_uuid)
+        self.retrieve_learning_job_for_lease_owner(command.tenant_id, command.job_uuid)
             .await
+    }
+
+    /// Worker-internal read of a job already claimed by this worker's lease.
+    /// The lease-guarded UPDATE has already established ownership; the job's
+    /// own organization lane is then returned unchanged so the worker never
+    /// crosses into another organization.
+    async fn retrieve_learning_job_for_lease_owner(
+        &self,
+        tenant_id: i64,
+        job_uuid: &str,
+    ) -> Result<Option<NativeSqlLearningJobRow>, NativeSqlStoreError> {
+        let row = sqlx::query(
+            r#"
+            SELECT uuid, tenant_id, space_id, job_type, state, priority,
+                   input_json, result_json, error_json,
+                   started_at, finished_at,
+                   lease_owner, lease_token, lease_expires_at,
+                   created_at, updated_at, version
+            FROM ai_learning_job
+            WHERE tenant_id = ? AND uuid = ?
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(job_uuid)
+        .fetch_optional(self.pool())
+        .await?;
+        Ok(row.map(map_learning_job_row))
     }
 
     /// Requeues a leased learning job whose execution errored: the attempt is
@@ -629,7 +664,7 @@ impl NativeSqlMemoryStore {
             return Ok(None);
         }
         let row = self
-            .retrieve_learning_job_for_tenant(tenant_id, job_uuid)
+            .retrieve_learning_job_for_lease_owner(tenant_id, job_uuid)
             .await?;
         Ok(row.map(|job| job.state))
     }
@@ -749,7 +784,7 @@ impl NativeSqlMemoryStore {
                 lease_expires_at = ?,
                 updated_at = ?
             FROM (
-                SELECT tenant_id, uuid, eval_type
+                SELECT tenant_id, organization_id, uuid, eval_type
                 FROM ai_eval_run
                 WHERE state IN ('accepted', 'queued')
                 ORDER BY created_at ASC
@@ -759,7 +794,7 @@ impl NativeSqlMemoryStore {
             WHERE e.tenant_id = picked.tenant_id
               AND e.uuid = picked.uuid
               AND e.state IN ('accepted', 'queued')
-            RETURNING e.tenant_id, e.uuid, e.eval_type
+            RETURNING e.tenant_id, e.organization_id, e.uuid, e.eval_type
             "#,
         )
         .bind(&timestamp)
@@ -774,6 +809,7 @@ impl NativeSqlMemoryStore {
             .into_iter()
             .map(|row| NativeSqlClaimedEvalRun {
                 tenant_id: row.get("tenant_id"),
+                organization_id: row.get("organization_id"),
                 eval_run_uuid: row.get("uuid"),
                 eval_type: row.get("eval_type"),
                 lease_owner: lease_owner.to_string(),
@@ -794,7 +830,7 @@ impl NativeSqlMemoryStore {
         let mut claimed = Vec::new();
         let rows = sqlx::query(
             r#"
-            SELECT tenant_id, uuid, eval_type
+            SELECT tenant_id, organization_id, uuid, eval_type
             FROM ai_eval_run
             WHERE state IN ('accepted', 'queued')
             ORDER BY created_at ASC
@@ -807,6 +843,7 @@ impl NativeSqlMemoryStore {
 
         for row in rows {
             let tenant_id: i64 = row.get("tenant_id");
+            let organization_id: i64 = row.get("organization_id");
             let eval_uuid: String = row.get("uuid");
             let eval_type: String = row.get("eval_type");
             let timestamp = now_text();
@@ -820,7 +857,7 @@ impl NativeSqlMemoryStore {
                     lease_token = ?,
                     lease_expires_at = ?,
                     updated_at = ?
-                WHERE tenant_id = ? AND uuid = ? AND state IN ('accepted', 'queued')
+                WHERE tenant_id = ? AND organization_id = ? AND uuid = ? AND state IN ('accepted', 'queued')
                 "#,
             )
             .bind(&timestamp)
@@ -829,6 +866,7 @@ impl NativeSqlMemoryStore {
             .bind(&lease_expires_at)
             .bind(&timestamp)
             .bind(tenant_id)
+            .bind(organization_id)
             .bind(&eval_uuid)
             .execute(&mut *connection)
             .await?;
@@ -837,6 +875,7 @@ impl NativeSqlMemoryStore {
             }
             claimed.push(NativeSqlClaimedEvalRun {
                 tenant_id,
+                organization_id,
                 eval_run_uuid: eval_uuid,
                 eval_type,
                 lease_owner: lease_owner.to_string(),

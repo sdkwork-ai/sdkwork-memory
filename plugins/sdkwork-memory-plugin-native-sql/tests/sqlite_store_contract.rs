@@ -88,6 +88,7 @@ async fn sqlite_provider_health_scan_uses_stable_bounded_keyset_pages() {
         store
             .insert_mem_provider_binding(
                 tenant_id,
+                0,
                 &format!("binding-{tenant_id}-1"),
                 "embedding",
                 "test",
@@ -119,6 +120,7 @@ async fn sqlite_provider_health_scan_uses_stable_bounded_keyset_pages() {
         store
             .insert_mem_provider_binding(
                 10,
+                0,
                 &format!("binding-10-{suffix}"),
                 "embedding",
                 &format!("test-{suffix}"),
@@ -135,14 +137,14 @@ async fn sqlite_provider_health_scan_uses_stable_bounded_keyset_pages() {
             .expect("insert paged provider binding");
     }
     let first_binding_page = store
-        .list_mem_provider_bindings_for_tenant(10, 2, None)
+        .list_mem_provider_bindings_for_tenant(10, 0, 2, None)
         .await
         .expect("first provider binding page");
     assert_eq!(first_binding_page.len(), 3);
     assert_eq!(first_binding_page[0].binding_uuid, "binding-10-3");
     assert_eq!(first_binding_page[1].binding_uuid, "binding-10-2");
     let second_binding_page = store
-        .list_mem_provider_bindings_for_tenant(10, 2, Some(&first_binding_page[1].binding_uuid))
+        .list_mem_provider_bindings_for_tenant(10, 0, 2, Some(&first_binding_page[1].binding_uuid))
         .await
         .expect("second provider binding page");
     assert_eq!(second_binding_page.len(), 1);
@@ -292,6 +294,7 @@ async fn sqlite_job_history_uses_store_level_cursor_and_tenant_filters() {
         store
             .insert_learning_job(InsertLearningJobCommand {
                 tenant_id,
+                organization_id: 0,
                 job_uuid,
                 space_id,
                 job_type,
@@ -305,7 +308,7 @@ async fn sqlite_job_history_uses_store_level_cursor_and_tenant_filters() {
     }
 
     let first = store
-        .list_learning_jobs_for_tenant(77, "extraction", None, 2, None)
+        .list_learning_jobs_for_tenant(77, 0, "extraction", None, 2, None)
         .await
         .unwrap();
     assert_eq!(
@@ -317,7 +320,7 @@ async fn sqlite_job_history_uses_store_level_cursor_and_tenant_filters() {
     );
 
     let second = store
-        .list_learning_jobs_for_tenant(77, "extraction", None, 2, Some("102"))
+        .list_learning_jobs_for_tenant(77, 0, "extraction", None, 2, Some("102"))
         .await
         .unwrap();
     assert_eq!(
@@ -329,7 +332,7 @@ async fn sqlite_job_history_uses_store_level_cursor_and_tenant_filters() {
     );
 
     let scoped = store
-        .list_learning_jobs_for_tenant(77, "extraction", Some(10), 20, None)
+        .list_learning_jobs_for_tenant(77, 0, "extraction", Some(10), 20, None)
         .await
         .unwrap();
     assert_eq!(
@@ -356,7 +359,7 @@ async fn sqlite_privacy_export_rejects_payloads_over_the_byte_budget() {
         .unwrap();
 
     let error = store
-        .collect_export_payload_for_spaces(1, &[1], false, SENSITIVITY_READ_OWNER, 128)
+        .collect_export_payload_for_spaces(1, 0, &[1], false, SENSITIVITY_READ_OWNER, 128)
         .await
         .expect_err("export must reject content above its byte budget");
     assert!(error.to_string().contains("byte limit exceeded"));
@@ -368,6 +371,7 @@ async fn sqlite_learning_job_completion_is_fenced_by_execution_lease() {
     store
         .insert_learning_job(InsertLearningJobCommand {
             tenant_id: 77,
+            organization_id: 0,
             job_uuid: "lease-job-1",
             space_id: None,
             job_type: "retention",
@@ -456,6 +460,7 @@ async fn sqlite_learning_job_idempotency_key_replay_resolves_to_the_stored_job()
     let store = NativeSqlMemoryStore::new_in_memory_sqlite().await.unwrap();
     let command = |job_uuid: &'static str| InsertLearningJobCommand {
         tenant_id: 77,
+        organization_id: 0,
         job_uuid,
         space_id: None,
         job_type: "extraction",
@@ -477,13 +482,13 @@ async fn sqlite_learning_job_idempotency_key_replay_resolves_to_the_stored_job()
         .unwrap();
 
     let stored = store
-        .retrieve_learning_job_for_tenant(77, "keyed-job-1")
+        .retrieve_learning_job_for_tenant(77, 0, "keyed-job-1")
         .await
         .unwrap()
         .expect("the first job row must win the replay");
     assert_eq!(stored.job_type, "extraction");
     assert!(store
-        .retrieve_learning_job_for_tenant(77, "keyed-job-replay")
+        .retrieve_learning_job_for_tenant(77, 0, "keyed-job-replay")
         .await
         .unwrap()
         .is_none());
@@ -502,6 +507,7 @@ async fn sqlite_learning_job_idempotency_key_reuse_with_different_payload_confli
     store
         .insert_learning_job(InsertLearningJobCommand {
             tenant_id: 77,
+            organization_id: 0,
             job_uuid: "keyed-job-1",
             space_id: None,
             job_type: "extraction",
@@ -518,6 +524,7 @@ async fn sqlite_learning_job_idempotency_key_reuse_with_different_payload_confli
     let error = store
         .insert_learning_job(InsertLearningJobCommand {
             tenant_id: 77,
+            organization_id: 0,
             job_uuid: "keyed-job-2",
             space_id: None,
             job_type: "extraction",
@@ -534,7 +541,7 @@ async fn sqlite_learning_job_idempotency_key_reuse_with_different_payload_confli
             if idempotency_key == "http-idempotency-key-1"
     ));
     assert!(store
-        .retrieve_learning_job_for_tenant(77, "keyed-job-2")
+        .retrieve_learning_job_for_tenant(77, 0, "keyed-job-2")
         .await
         .unwrap()
         .is_none());
@@ -571,7 +578,7 @@ async fn sqlite_governance_job_history_filters_actor_before_pagination() {
     }
 
     let first = store
-        .list_governance_jobs_for_tenant(77, "forget_job", Some("501"), 1, None)
+        .list_governance_jobs_for_tenant(77, 0, "forget_job", Some("501"), 1, None)
         .await
         .unwrap();
     assert_eq!(
@@ -583,7 +590,7 @@ async fn sqlite_governance_job_history_filters_actor_before_pagination() {
     );
 
     let second = store
-        .list_governance_jobs_for_tenant(77, "forget_job", Some("501"), 1, Some("204"))
+        .list_governance_jobs_for_tenant(77, 0, "forget_job", Some("501"), 1, Some("204"))
         .await
         .unwrap();
     assert_eq!(
@@ -599,11 +606,11 @@ async fn sqlite_governance_job_history_filters_actor_before_pagination() {
 async fn sqlite_default_implementation_profile_matches_the_live_store() {
     let store = NativeSqlMemoryStore::new_in_memory_sqlite().await.unwrap();
     store
-        .ensure_default_implementation_profile_for_tenant(77)
+        .ensure_default_implementation_profile_for_tenant(77, 0)
         .await
         .unwrap();
     let profile = store
-        .retrieve_mem_implementation_profile_for_tenant(77, "1")
+        .retrieve_mem_implementation_profile_for_tenant(77, 0, "1")
         .await
         .unwrap()
         .expect("default implementation profile must exist");
@@ -620,6 +627,7 @@ async fn sqlite_eval_run_persists_dataset_profile_config_and_lifecycle_timestamp
     store
         .insert_mem_eval_run_request(InsertMemoryEvalRunCommand {
             tenant_id: 77,
+            organization_id: 0,
             eval_run_uuid: "501",
             eval_type: "retrieval_quality",
             state: "accepted",
@@ -641,7 +649,7 @@ async fn sqlite_eval_run_persists_dataset_profile_config_and_lifecycle_timestamp
     assert_eq!(claimed[0].eval_run_uuid, "501");
     assert_eq!(claimed[0].eval_type, "retrieval_quality");
     let running = store
-        .retrieve_mem_eval_run_for_tenant(77, "501")
+        .retrieve_mem_eval_run_for_tenant(77, 0, "501")
         .await
         .unwrap()
         .unwrap();
@@ -667,7 +675,7 @@ async fn sqlite_eval_run_persists_dataset_profile_config_and_lifecycle_timestamp
         .await
         .unwrap();
     let completed = store
-        .retrieve_mem_eval_run_for_tenant(77, "501")
+        .retrieve_mem_eval_run_for_tenant(77, 0, "501")
         .await
         .unwrap()
         .unwrap();
@@ -691,6 +699,7 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
     store
         .insert_learning_job(InsertLearningJobCommand {
             tenant_id: 77,
+            organization_id: 0,
             job_uuid: "requeue-job-1",
             space_id: None,
             job_type: "extract",
@@ -709,7 +718,7 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
 
     // Fenced lease: a wrong token is rejected with None and writes nothing.
     let version_before = store
-        .retrieve_learning_job_for_tenant(77, "requeue-job-1")
+        .retrieve_learning_job_for_tenant(77, 0, "requeue-job-1")
         .await
         .unwrap()
         .unwrap()
@@ -728,7 +737,7 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
         .unwrap();
     assert!(fenced.is_none(), "a wrong lease token must be rejected");
     let untouched = store
-        .retrieve_learning_job_for_tenant(77, "requeue-job-1")
+        .retrieve_learning_job_for_tenant(77, 0, "requeue-job-1")
         .await
         .unwrap()
         .unwrap();
@@ -754,7 +763,7 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
         .expect("below-ceiling failure requeues the job");
     assert_eq!(requeued, "queued");
     let row = store
-        .retrieve_learning_job_for_tenant(77, "requeue-job-1")
+        .retrieve_learning_job_for_tenant(77, 0, "requeue-job-1")
         .await
         .unwrap()
         .unwrap();
@@ -805,7 +814,7 @@ async fn sqlite_requeue_failed_learning_job_covers_fence_backoff_and_dead_letter
         .expect("ceiling-exhausting failure dead-letters the job");
     assert_eq!(dead, "failed");
     let terminal = store
-        .retrieve_learning_job_for_tenant(77, "requeue-job-1")
+        .retrieve_learning_job_for_tenant(77, 0, "requeue-job-1")
         .await
         .unwrap()
         .unwrap();
@@ -829,6 +838,7 @@ async fn sqlite_update_eval_run_state_bumps_version_and_stays_fenced() {
     store
         .insert_mem_eval_run_request(InsertMemoryEvalRunCommand {
             tenant_id: 77,
+            organization_id: 0,
             eval_run_uuid: "601",
             eval_type: "retrieval_quality",
             state: "accepted",
@@ -953,7 +963,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
             .unwrap();
     }
     let first_page = store
-        .list_retrieval_traces_for_tenant(1, Some(1), 2, None)
+        .list_retrieval_traces_for_tenant(1, 0, Some(1), 2, None)
         .await
         .unwrap();
     // The store returns page_size + 1 rows so callers can detect has_more.
@@ -967,7 +977,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
         .await
         .unwrap();
     let purged_cursor_page = store
-        .list_retrieval_traces_for_tenant(1, Some(1), 2, Some(&cursor_trace))
+        .list_retrieval_traces_for_tenant(1, 0, Some(1), 2, Some(&cursor_trace))
         .await
         .unwrap();
     assert!(
@@ -976,7 +986,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
     );
     // The first page (no cursor) is unchanged by the fail-closed rule.
     let fresh_first_page = store
-        .list_retrieval_traces_for_tenant(1, Some(1), 2, None)
+        .list_retrieval_traces_for_tenant(1, 0, Some(1), 2, None)
         .await
         .unwrap();
     assert_eq!(fresh_first_page.len(), 2);
@@ -986,6 +996,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
         store
             .insert_mem_eval_run_request(InsertMemoryEvalRunCommand {
                 tenant_id: 1,
+                organization_id: 0,
                 eval_run_uuid,
                 eval_type: "retrieval_quality",
                 state: "accepted",
@@ -997,7 +1008,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
             .unwrap();
     }
     let first_eval_page = store
-        .list_mem_eval_runs_for_tenant(1, 2, None)
+        .list_mem_eval_runs_for_tenant(1, 0, 2, None)
         .await
         .unwrap();
     assert_eq!(first_eval_page.len(), 3);
@@ -1009,7 +1020,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
         .await
         .unwrap();
     let purged_eval_page = store
-        .list_mem_eval_runs_for_tenant(1, 2, Some(&eval_cursor))
+        .list_mem_eval_runs_for_tenant(1, 0, 2, Some(&eval_cursor))
         .await
         .unwrap();
     assert!(
@@ -1017,7 +1028,7 @@ async fn sqlite_purged_cursor_rows_end_list_windows_fail_closed() {
         "a purged DESC cursor row must end the window (empty page) instead of restarting the list"
     );
     let fresh_eval_first_page = store
-        .list_mem_eval_runs_for_tenant(1, 2, None)
+        .list_mem_eval_runs_for_tenant(1, 0, 2, None)
         .await
         .unwrap();
     assert_eq!(fresh_eval_first_page.len(), 2);
@@ -1121,8 +1132,8 @@ async fn sqlite_list_spaces_includes_binding_shared_spaces() {
 }
 
 /// D10 (gate parity): the list's binding branch uses the same gates as the
-/// governance evaluation — only access/share/ownership kinds authorize and the
-/// binding window must be current — so a `reference`-kind or expired binding
+/// governance evaluation 鈥?only access/share/ownership kinds authorize and the
+/// binding window must be current 鈥?so a `reference`-kind or expired binding
 /// never makes a space visible that access would refuse.
 #[tokio::test]
 async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
@@ -1234,7 +1245,7 @@ async fn sqlite_list_spaces_binding_visibility_matches_the_governance_gates() {
 }
 
 /// C5/R5b: a requeued extraction removes only the previous attempt's pending
-/// candidates for its own job attribution — reviewed candidates and other
+/// candidates for its own job attribution 鈥?reviewed candidates and other
 /// jobs' candidates survive.
 #[tokio::test]
 async fn sqlite_delete_pending_candidates_for_learning_job_is_scoped_to_the_job() {
@@ -2278,7 +2289,7 @@ async fn sqlite_candidate_quota_admission_is_atomic_and_retry_idempotent() {
         }
     );
     let pending = store
-        .retrieve_candidate_detail_for_tenant(scope.tenant_id, "candidate-quota")
+        .retrieve_candidate_detail_for_tenant(scope.tenant_id, scope.organization_id.unwrap_or(0), "candidate-quota")
         .await
         .unwrap()
         .unwrap();
@@ -2345,7 +2356,7 @@ async fn sqlite_candidate_quota_admission_is_atomic_and_retry_idempotent() {
         MemoryRecordQuotaAdmission::Admitted("promotion-admitted".to_string())
     );
     let promoted = store
-        .retrieve_candidate_detail_for_tenant(scope.tenant_id, "candidate-quota")
+        .retrieve_candidate_detail_for_tenant(scope.tenant_id, scope.organization_id.unwrap_or(0), "candidate-quota")
         .await
         .unwrap()
         .unwrap();
@@ -2402,6 +2413,7 @@ async fn sqlite_candidate_detail_projection_is_provider_neutral_and_tenant_scope
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -2424,6 +2436,7 @@ async fn sqlite_candidate_detail_projection_is_provider_neutral_and_tenant_scope
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id + 1,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -2439,6 +2452,7 @@ async fn sqlite_candidate_detail_projection_is_provider_neutral_and_tenant_scope
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -2535,6 +2549,7 @@ async fn sqlite_candidate_detail_does_not_leak_cross_space_target_memory() {
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: candidate_scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-cross-space-target".to_string(),
         },
     )
@@ -2610,6 +2625,7 @@ async fn sqlite_candidate_target_assignment_requires_live_same_space_record() {
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-live-target".to_string(),
         },
     )
@@ -2637,6 +2653,7 @@ async fn sqlite_candidate_target_assignment_requires_live_same_space_record() {
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-live-target".to_string(),
         },
     )
@@ -2706,6 +2723,7 @@ async fn sqlite_candidate_promotion_rejects_pending_target_reference_without_sid
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-pending-target".to_string(),
         },
     )
@@ -2776,6 +2794,7 @@ async fn sqlite_candidate_promotion_rejects_cross_space_evidence_without_creatin
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-cross-space-evidence".to_string(),
         },
     )
@@ -3038,6 +3057,7 @@ async fn sqlite_hard_delete_cleans_foreign_key_dependents_and_fts() {
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "hard-delete-candidate".to_string(),
         },
     )
@@ -3197,6 +3217,7 @@ async fn sqlite_hard_delete_rolls_back_dependent_cleanup_when_parent_delete_fail
         &store,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "hard-delete-rollback-candidate".to_string(),
         },
     )
@@ -4616,7 +4637,7 @@ async fn sqlite_store_marks_outbox_failed_increments_retry_and_excludes_it_from_
 }
 
 /// B10 parity: `mark_outbox_failed` follows the same retry ladder as
-/// `record_outbox_delivery_failure` — attempts below the ceiling return the
+/// `record_outbox_delivery_failure` 鈥?attempts below the ceiling return the
 /// event to 'pending' with a backoff window instead of a terminal failure.
 #[tokio::test]
 async fn sqlite_store_marks_outbox_failed_requeues_below_the_retry_ceiling() {
@@ -5125,7 +5146,7 @@ async fn sqlite_store_lists_candidates_with_cursor_pagination() {
     }
 
     let first_page = store
-        .list_candidates_for_tenant(1, Some(1), 2, None)
+        .list_candidates_for_tenant(1, 0, Some(1), 2, None)
         .await
         .unwrap();
     assert_eq!(first_page.len(), 3);
@@ -5134,7 +5155,7 @@ async fn sqlite_store_lists_candidates_with_cursor_pagination() {
     let next_cursor = first_page[1].candidate_id.clone();
 
     let second_page = store
-        .list_candidates_for_tenant(1, Some(1), 2, Some(next_cursor.as_str()))
+        .list_candidates_for_tenant(1, 0, Some(1), 2, Some(next_cursor.as_str()))
         .await
         .unwrap();
     assert_eq!(second_page.len(), 1);
@@ -5237,7 +5258,7 @@ async fn sqlite_store_lists_events_newest_first_with_cursor_pagination() {
     }
 
     let first_page = store
-        .list_open_api_events_for_tenant(1, Some(1), 2, None)
+        .list_open_api_events_for_tenant(1, 0, Some(1), 2, None)
         .await
         .unwrap();
     assert_eq!(
@@ -5250,7 +5271,7 @@ async fn sqlite_store_lists_events_newest_first_with_cursor_pagination() {
 
     let next_cursor = first_page[1].event_id.clone();
     let second_page = store
-        .list_open_api_events_for_tenant(1, Some(1), 2, Some(next_cursor.as_str()))
+        .list_open_api_events_for_tenant(1, 0, Some(1), 2, Some(next_cursor.as_str()))
         .await
         .unwrap();
     assert_eq!(second_page.len(), 1);
@@ -5286,7 +5307,7 @@ async fn sqlite_space_quota_rejection_has_no_insert_and_deleted_slots_are_reusab
         }
     );
     assert!(store
-        .retrieve_space_for_tenant(1, 41)
+        .retrieve_space_for_tenant(1, 0, 41)
         .await
         .unwrap()
         .is_none());
@@ -6829,7 +6850,7 @@ async fn sqlite_store_retention_purges_terminal_and_derived_rows_only() {
     let ancient = "2020-01-01T00:00:00.000Z";
 
     // Two outbox events: one terminal and ancient (must purge), one pending
-    // and ancient (must survive — it is still awaiting delivery).
+    // and ancient (must survive 鈥?it is still awaiting delivery).
     sqlx::query(
         r#"
         INSERT INTO ai_outbox_event

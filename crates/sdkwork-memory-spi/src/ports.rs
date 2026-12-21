@@ -432,12 +432,14 @@ pub struct MemoryCandidate {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RetrieveMemoryCandidateDetailQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub candidate_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListMemoryCandidatesQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub space_id: Option<i64>,
     pub page_size: u32,
     pub cursor: Option<String>,
@@ -581,6 +583,7 @@ pub struct RetrieveMemoryRetrievalTraceQuery {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetrieveMemoryRetrievalTraceForTenantQuery {
     pub tenant_id: i64,
+    pub organization_id: i64,
     pub trace_id: String,
 }
 
@@ -1003,7 +1006,7 @@ pub trait MemoryRecordStorePort: Send + Sync {
     /// bounded batch transaction; journal ids are derived deterministically
     /// from the record id, so a repeat call over an already-cleared scope
     /// deletes nothing and stays idempotent. The receipt carries only the
-    /// deleted count — never the id list, which scales with the scope.
+    /// deleted count 鈥?never the id list, which scales with the scope.
     async fn delete_all_canonical_atomic(
         &self,
         _command: DeleteAllCanonicalMemoryCommand,

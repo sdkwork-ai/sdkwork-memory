@@ -892,6 +892,7 @@ async fn reference_candidate_detail_preserves_timestamps_target_and_tenant_scope
         &runtime,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -931,6 +932,7 @@ async fn reference_candidate_detail_preserves_timestamps_target_and_tenant_scope
         &runtime,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -963,6 +965,7 @@ async fn reference_candidate_detail_preserves_timestamps_target_and_tenant_scope
         &runtime,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id + 1,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -995,6 +998,7 @@ async fn reference_candidate_detail_preserves_timestamps_target_and_tenant_scope
         &runtime,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -1021,6 +1025,7 @@ async fn reference_candidate_detail_preserves_timestamps_target_and_tenant_scope
         &runtime,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: scope.tenant_id,
+                organization_id: 0,
             candidate_id: "candidate-detail".to_string(),
         },
     )
@@ -1074,6 +1079,7 @@ async fn reference_candidate_detail_fails_closed_when_id_is_ambiguous_across_spa
         &runtime,
         RetrieveMemoryCandidateDetailQuery {
             tenant_id: 31,
+                organization_id: 0,
             candidate_id: "ambiguous-candidate".to_string(),
         },
     )

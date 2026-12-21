@@ -313,6 +313,7 @@ impl NativeSqlMemoryStore {
     pub async fn collect_export_payload_for_spaces(
         &self,
         tenant_id: i64,
+        organization_id: i64,
         space_ids: &[i64],
         include_events: bool,
         sensitivity_scope: i32,
@@ -337,7 +338,7 @@ impl NativeSqlMemoryStore {
             let scope = MemoryScopeContext {
                 tenant_id,
                 space_id: *space_id,
-                organization_id: None,
+                organization_id: Some(organization_id),
                 user_id: None,
             };
             let mut cursor = String::new();
@@ -399,6 +400,7 @@ impl NativeSqlMemoryStore {
                     let event_rows = self
                         .list_open_api_events_for_tenant(
                             tenant_id,
+                            organization_id,
                             Some(*space_id),
                             sdkwork_utils_rust::MAX_LIST_PAGE_SIZE,
                             cursor,

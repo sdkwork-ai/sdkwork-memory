@@ -19,7 +19,7 @@
 
 BEGIN;
 
-ALTER TABLE ai_learning_job DROP CONSTRAINT ai_learning_job_state_check;
+ALTER TABLE ai_learning_job DROP CONSTRAINT IF EXISTS ai_learning_job_state_check;
 
 ALTER TABLE ai_learning_job ADD CONSTRAINT ai_learning_job_state_check
   CHECK (state IN ('queued', 'running', 'succeeded', 'failed', 'dead'));

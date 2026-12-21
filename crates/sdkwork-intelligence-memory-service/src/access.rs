@@ -170,7 +170,7 @@ async fn resolve_governance_facts(
             scope: MemoryScopeContext {
                 tenant_id,
                 space_id: space_id_i64,
-                organization_id: None,
+                organization_id: context.organization_id.map(|value| value as i64),
                 user_id: context
                     .actor_id
                     .and_then(|actor_id| i64::try_from(actor_id).ok()),
