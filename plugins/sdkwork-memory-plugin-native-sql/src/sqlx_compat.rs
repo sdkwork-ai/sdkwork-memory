@@ -203,6 +203,13 @@ enum SqlLexState {
     DollarQuoted(String),
 }
 
+/// Exposes the placeholder normalization without the query-shape cache so
+/// tests can assert the exact PostgreSQL statement a query would execute.
+#[cfg(test)]
+pub(crate) fn normalize_sql(sql: &str) -> String {
+    number_placeholders(sql)
+}
+
 #[cfg(test)]
 mod tests {
     use super::number_placeholders;

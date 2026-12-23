@@ -56,6 +56,21 @@ async fn native_sql_candidate_listing_is_tenant_scoped_and_cursor_bounded() {
         .await
         .expect("candidate should be inserted");
     }
+    // Listing is newest-first by `created_at`; pin timestamps so the cursor
+    // page is deterministic instead of depending on equal-timestamp row ids.
+    for (candidate_id, created_at) in [
+        ("candidate-a", "2026-01-03T00:00:00.000Z"),
+        ("candidate-b", "2026-01-02T00:00:00.000Z"),
+        ("candidate-c", "2026-01-01T00:00:00.000Z"),
+    ] {
+        sqlx::query("UPDATE ai_candidate SET created_at = ? WHERE tenant_id = ? AND uuid = ?")
+            .bind(created_at)
+            .bind(1_i64)
+            .bind(candidate_id)
+            .execute(store.pool())
+            .await
+            .expect("candidate timestamp should update");
+    }
     MemoryCandidateStorePort::create(
         &store,
         candidate_command(MemoryScopeContext::for_test(1, 20), "candidate-space-20"),
@@ -177,6 +192,18 @@ async fn native_sql_candidate_listing_clamps_invalid_provider_page_sizes() {
         )
         .await
         .expect("candidate should be inserted");
+    }
+    for (candidate_id, created_at) in [
+        ("candidate-a", "2026-01-02T00:00:00.000Z"),
+        ("candidate-b", "2026-01-01T00:00:00.000Z"),
+    ] {
+        sqlx::query("UPDATE ai_candidate SET created_at = ? WHERE tenant_id = ? AND uuid = ?")
+            .bind(created_at)
+            .bind(1_i64)
+            .bind(candidate_id)
+            .execute(store.pool())
+            .await
+            .expect("candidate timestamp should update");
     }
 
     let page = MemoryCandidateStorePort::list_candidates(

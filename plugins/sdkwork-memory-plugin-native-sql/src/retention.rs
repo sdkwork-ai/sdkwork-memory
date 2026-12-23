@@ -11,6 +11,7 @@
 //! its lifetime is product semantics (space retention jobs, privacy forget),
 //! not mechanical cleanup.
 
+use crate::sqlx_compat as sqlx;
 use crate::store::{NativeSqlMemoryStore, NativeSqlStoreError};
 
 /// Rows hard-deleted from the retrieval-trace family in one sweep.
@@ -23,6 +24,81 @@ pub struct RetrievalTracePurgeStats {
 
 /// Upper bound on rows removed per `DELETE` statement inside a purge loop.
 const RETENTION_BATCH_LIMIT: i64 = 500;
+
+/// Deletes terminal outbox events past the cutoff, one bounded batch at a time.
+const PURGE_TERMINAL_OUTBOX_EVENTS_SQL: &str = r#"
+    DELETE FROM ai_outbox_event
+    WHERE id IN (
+        SELECT id FROM ai_outbox_event
+        WHERE publish_state IN ('published', 'failed') AND updated_at <= ?
+        ORDER BY id
+        LIMIT ?
+    )
+"#;
+
+/// Deletes terminal learning jobs past the cutoff, one bounded batch at a time.
+const PURGE_TERMINAL_LEARNING_JOBS_SQL: &str = r#"
+    DELETE FROM ai_learning_job
+    WHERE id IN (
+        SELECT id FROM ai_learning_job
+        WHERE state IN ('succeeded', 'failed', 'dead') AND updated_at <= ?
+        ORDER BY id
+        LIMIT ?
+    )
+"#;
+
+/// Deletes terminal evaluation runs past the cutoff, one bounded batch at a time.
+const PURGE_TERMINAL_EVAL_RUNS_SQL: &str = r#"
+    DELETE FROM ai_eval_run
+    WHERE id IN (
+        SELECT id FROM ai_eval_run
+        WHERE state IN ('succeeded', 'failed', 'dead') AND updated_at <= ?
+        ORDER BY id
+        LIMIT ?
+    )
+"#;
+
+const PURGE_RETRIEVAL_HITS_SQL: &str = r#"
+    DELETE FROM ai_retrieval_hit
+    WHERE id IN (
+        SELECT hit.id FROM ai_retrieval_hit hit
+        JOIN ai_retrieval_trace trace ON trace.id = hit.retrieval_trace_id
+        WHERE trace.created_at <= ?
+        ORDER BY hit.id
+        LIMIT ?
+    )
+"#;
+
+const PURGE_RETRIEVAL_CONTEXT_PACKS_SQL: &str = r#"
+    DELETE FROM ai_context_pack
+    WHERE id IN (
+        SELECT pack.id FROM ai_context_pack pack
+        JOIN ai_retrieval_trace trace ON trace.id = pack.retrieval_trace_id
+        WHERE trace.created_at <= ?
+        ORDER BY pack.id
+        LIMIT ?
+    )
+"#;
+
+const PURGE_RETRIEVAL_TRACES_SQL: &str = r#"
+    DELETE FROM ai_retrieval_trace
+    WHERE id IN (
+        SELECT id FROM ai_retrieval_trace
+        WHERE created_at <= ?
+        ORDER BY id
+        LIMIT ?
+    )
+"#;
+
+const PURGE_AUDIT_LOGS_SQL: &str = r#"
+    DELETE FROM ai_audit_log
+    WHERE id IN (
+        SELECT id FROM ai_audit_log
+        WHERE created_at <= ?
+        ORDER BY id
+        LIMIT ?
+    )
+"#;
 
 fn cutoff_text(older_than_seconds: u64) -> String {
     let now_millis = sdkwork_utils_rust::to_unix_millis(sdkwork_utils_rust::now());
@@ -42,16 +118,8 @@ impl NativeSqlMemoryStore {
         &self,
         older_than_seconds: u64,
     ) -> Result<u64, NativeSqlStoreError> {
-        const SQL: &str = r#"
-            DELETE FROM ai_outbox_event
-            WHERE id IN (
-                SELECT id FROM ai_outbox_event
-                WHERE publish_state IN ('published', 'failed') AND updated_at <= ?
-                ORDER BY id
-                LIMIT ?
-            )
-        "#;
-        self.purge_batches(SQL, older_than_seconds).await
+        self.purge_batches(PURGE_TERMINAL_OUTBOX_EVENTS_SQL, older_than_seconds)
+            .await
     }
 
     /// Hard-deletes terminal learning jobs (`succeeded`/`failed`/`dead`)
@@ -60,16 +128,8 @@ impl NativeSqlMemoryStore {
         &self,
         older_than_seconds: u64,
     ) -> Result<u64, NativeSqlStoreError> {
-        const SQL: &str = r#"
-            DELETE FROM ai_learning_job
-            WHERE id IN (
-                SELECT id FROM ai_learning_job
-                WHERE state IN ('succeeded', 'failed', 'dead') AND updated_at <= ?
-                ORDER BY id
-                LIMIT ?
-            )
-        "#;
-        self.purge_batches(SQL, older_than_seconds).await
+        self.purge_batches(PURGE_TERMINAL_LEARNING_JOBS_SQL, older_than_seconds)
+            .await
     }
 
     /// Hard-deletes terminal evaluation runs past the cutoff.
@@ -77,16 +137,8 @@ impl NativeSqlMemoryStore {
         &self,
         older_than_seconds: u64,
     ) -> Result<u64, NativeSqlStoreError> {
-        const SQL: &str = r#"
-            DELETE FROM ai_eval_run
-            WHERE id IN (
-                SELECT id FROM ai_eval_run
-                WHERE state IN ('succeeded', 'failed', 'dead') AND updated_at <= ?
-                ORDER BY id
-                LIMIT ?
-            )
-        "#;
-        self.purge_batches(SQL, older_than_seconds).await
+        self.purge_batches(PURGE_TERMINAL_EVAL_RUNS_SQL, older_than_seconds)
+            .await
     }
 
     /// Hard-deletes the retrieval-trace family (hits, then context packs, then
@@ -97,38 +149,15 @@ impl NativeSqlMemoryStore {
         &self,
         older_than_seconds: u64,
     ) -> Result<RetrievalTracePurgeStats, NativeSqlStoreError> {
-        const HITS_SQL: &str = r#"
-            DELETE FROM ai_retrieval_hit
-            WHERE id IN (
-                SELECT hit.id FROM ai_retrieval_hit hit
-                JOIN ai_retrieval_trace trace ON trace.id = hit.retrieval_trace_id
-                WHERE trace.created_at <= ?
-                ORDER BY hit.id
-                LIMIT ?
-            )
-        "#;
-        const PACKS_SQL: &str = r#"
-            DELETE FROM ai_context_pack
-            WHERE id IN (
-                SELECT pack.id FROM ai_context_pack pack
-                JOIN ai_retrieval_trace trace ON trace.id = pack.retrieval_trace_id
-                WHERE trace.created_at <= ?
-                ORDER BY pack.id
-                LIMIT ?
-            )
-        "#;
-        const TRACES_SQL: &str = r#"
-            DELETE FROM ai_retrieval_trace
-            WHERE id IN (
-                SELECT id FROM ai_retrieval_trace
-                WHERE created_at <= ?
-                ORDER BY id
-                LIMIT ?
-            )
-        "#;
-        let hits = self.purge_batches(HITS_SQL, older_than_seconds).await?;
-        let context_packs = self.purge_batches(PACKS_SQL, older_than_seconds).await?;
-        let traces = self.purge_batches(TRACES_SQL, older_than_seconds).await?;
+        let hits = self
+            .purge_batches(PURGE_RETRIEVAL_HITS_SQL, older_than_seconds)
+            .await?;
+        let context_packs = self
+            .purge_batches(PURGE_RETRIEVAL_CONTEXT_PACKS_SQL, older_than_seconds)
+            .await?;
+        let traces = self
+            .purge_batches(PURGE_RETRIEVAL_TRACES_SQL, older_than_seconds)
+            .await?;
         Ok(RetrievalTracePurgeStats {
             hits,
             context_packs,
@@ -146,16 +175,8 @@ impl NativeSqlMemoryStore {
         &self,
         older_than_seconds: u64,
     ) -> Result<u64, NativeSqlStoreError> {
-        const SQL: &str = r#"
-            DELETE FROM ai_audit_log
-            WHERE id IN (
-                SELECT id FROM ai_audit_log
-                WHERE created_at <= ?
-                ORDER BY id
-                LIMIT ?
-            )
-        "#;
-        self.purge_batches(SQL, older_than_seconds).await
+        self.purge_batches(PURGE_AUDIT_LOGS_SQL, older_than_seconds)
+            .await
     }
 
     /// Child-table purge for the retrieval family: the child references its
@@ -183,6 +204,36 @@ impl NativeSqlMemoryStore {
             if removed < u64::try_from(RETENTION_BATCH_LIMIT).unwrap_or(u64::MAX) {
                 return Ok(purged);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        PURGE_AUDIT_LOGS_SQL, PURGE_RETRIEVAL_CONTEXT_PACKS_SQL, PURGE_RETRIEVAL_HITS_SQL,
+        PURGE_RETRIEVAL_TRACES_SQL, PURGE_TERMINAL_EVAL_RUNS_SQL,
+        PURGE_TERMINAL_LEARNING_JOBS_SQL, PURGE_TERMINAL_OUTBOX_EVENTS_SQL,
+    };
+
+    /// The store runs on `sqlx::AnyPool`; PostgreSQL parses a raw `?` as the
+    /// jsonb operator and then fails at `ORDER`. Every retention statement
+    /// must go through the numbered-placeholder normalization.
+    #[test]
+    fn retention_statements_bind_numbered_postgres_placeholders() {
+        for sql in [
+            PURGE_TERMINAL_OUTBOX_EVENTS_SQL,
+            PURGE_TERMINAL_LEARNING_JOBS_SQL,
+            PURGE_TERMINAL_EVAL_RUNS_SQL,
+            PURGE_RETRIEVAL_HITS_SQL,
+            PURGE_RETRIEVAL_CONTEXT_PACKS_SQL,
+            PURGE_RETRIEVAL_TRACES_SQL,
+            PURGE_AUDIT_LOGS_SQL,
+        ] {
+            let normalized = crate::sqlx_compat::normalize_sql(sql);
+            assert!(!normalized.contains('?'), "raw placeholder left in {sql}");
+            assert!(normalized.contains("$1"), "missing $1 in {sql}");
+            assert!(normalized.contains("$2"), "missing $2 in {sql}");
         }
     }
 }
