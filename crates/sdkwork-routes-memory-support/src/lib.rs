@@ -62,11 +62,14 @@ pub async fn memory_web_auth_mode_from_env() -> MemoryWebAuthMode {
         return MemoryWebAuthMode::ProductionFailClosed;
     }
 
-    MemoryWebAuthMode::IamDatabase(Box::new(
-        sdkwork_iam_web_adapter::IamWebRequestContextResolver::new(
-            readiness::shared_iam_postgres_pool().await,
-        ),
-    ))
+    let resolver = sdkwork_iam_web_adapter::IamWebRequestContextResolver::new(
+        readiness::shared_iam_postgres_pool().await,
+    )
+    .with_process_production_claim_policy()
+    .unwrap_or_else(|error| {
+        panic!("Memory production IAM resolver claim policy failed: {error}")
+    });
+    MemoryWebAuthMode::IamDatabase(Box::new(resolver))
 }
 
 #[derive(Clone, Default)]
