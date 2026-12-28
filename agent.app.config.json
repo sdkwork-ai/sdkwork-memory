@@ -148,7 +148,8 @@
           "metadata": {
             "image": "registry.sdkwork.com/apps/sdkwork-memory:0.1.0-rc.1",
             "digestRequiredBeforeRelease": true,
-            "releaseEvidenceState": "pending-ci"
+            "releaseEvidenceState": "pending-ci",
+            "releaseBuildDeferred": true
           }
         },
         {
@@ -166,7 +167,8 @@
           "metadata": {
             "image": "registry.sdkwork.com/apps/sdkwork-memory:0.1.0-rc.1",
             "digestRequiredBeforeRelease": true,
-            "releaseEvidenceState": "pending-ci"
+            "releaseEvidenceState": "pending-ci",
+            "releaseBuildDeferred": true
           }
         }
       ],
