@@ -52,6 +52,7 @@ const releaseBinary = (() => {
 })();
 cpSync(releaseBinary, join(stagingDir, "sdkwork-api-memory-standalone-gateway"));
 cpSync(join(root, "database"), join(stagingDir, "database"), { recursive: true });
+cpSync(join(root, "etc", "oem"), join(stagingDir, "etc", "oem"), { recursive: true });
 
 writeFileSync(
   join(stagingDir, "release-manifest.json"),
@@ -65,6 +66,7 @@ writeFileSync(
       runtimeTarget: "server",
       binary: "sdkwork-api-memory-standalone-gateway",
       databaseRoot: "database",
+      oemCatalogRoot: "etc/oem",
       generatedAt: new Date().toISOString(),
     },
     null,

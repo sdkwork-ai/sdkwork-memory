@@ -75,8 +75,8 @@
   },
   "surfaces": {
     "sdkwork-memory-pc": {
-      "deployApplicationId": "390908824938090496",
-      "deployApplicationUuid": "9f1cb971-df4c-4fde-9e09-99181b651d47"
+      "deployApplicationId": "396341967342014464",
+      "deployApplicationUuid": "9cd545b3-2dcb-42e6-b5aa-8bb09c2bb61e"
     }
   },
   "tokens": {
@@ -86,7 +86,7 @@
     "ownershipScope": "TENANT"
   },
   "repository": {
-    "deployApplicationId": "390908824921313280",
-    "deployApplicationUuid": "76df6c82-0e7b-49b0-b834-f31ddadfd80f"
+    "deployApplicationId": "396341968092794880",
+    "deployApplicationUuid": "f018971d-2884-4309-a885-948700d1a414"
   }
 }

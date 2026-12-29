@@ -117,6 +117,7 @@ function materializeBuildContext(contextRoot) {
     [resolve(root, "crates"), "sdkwork-memory/crates"],
     [resolve(root, "plugins"), "sdkwork-memory/plugins"],
     [resolve(root, "database"), "sdkwork-memory/database"],
+    [resolve(root, "etc", "oem"), "sdkwork-memory/etc/oem"],
     [resolve(workspaceRoot, "sdkwork-database/Cargo.toml"), "sdkwork-database/Cargo.toml"],
     [resolve(workspaceRoot, "sdkwork-database/crates"), "sdkwork-database/crates"],
     [resolve(workspaceRoot, "sdkwork-drive/Cargo.toml"), "sdkwork-drive/Cargo.toml"],

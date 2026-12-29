@@ -10,6 +10,7 @@ COPY sdkwork-memory/Cargo.toml sdkwork-memory/Cargo.lock ./
 COPY sdkwork-memory/crates/ ./crates/
 COPY sdkwork-memory/plugins/ ./plugins/
 COPY sdkwork-memory/database/ ./database/
+COPY sdkwork-memory/etc/oem/ ./etc/oem/
 
 # Locked local path dependency closure from `cargo metadata --locked`.
 COPY sdkwork-database/Cargo.toml /workspace/sdkwork-database/Cargo.toml
@@ -46,6 +47,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=builder /workspace/sdkwork-memory/target/release/sdkwork-api-memory-standalone-gateway /usr/local/bin/sdkwork-api-memory-standalone-gateway
 COPY --from=builder /workspace/sdkwork-memory/database /app/database
+COPY --from=builder /workspace/sdkwork-memory/etc/oem /app/etc/oem
 RUN test "$(od -An -tx1 -N4 /usr/local/bin/sdkwork-api-memory-standalone-gateway | tr -d ' \n')" = "7f454c46"
 ENV SDKWORK_MEMORY_APP_ROOT=/app
 ENV SDKWORK_MEMORY_ENVIRONMENT=production
