@@ -28,10 +28,9 @@ application-root directories:
 1. **Initialization state**: `database/ddl/baseline/postgres/0001_memory_baseline.sql`
    is the full DDL snapshot and the authority for greenfield deployments.
 2. `database/migrations/postgres/` holds the post-baseline incremental deltas
-   (`0001_organization_id_not_null`, `0002_claim_order_and_keyset_indexes`,
-   `0003_hard_delete_cleanup_indexes`,
-   `0004_candidate_job_linkage`); paired up/down files there are the
-   incremental authority. Under the committed `baselineStrategy:
+   (`0001_organization_id_not_null` through `0008_memory_retire_unwritten_relation_rebuild_job`,
+   including `0006_memory_organization_scope` and `0007_memory_reference_indexes`); paired
+   up/down files there are the incremental authority. Under the committed `baselineStrategy:
    baseline-plus-migrations`, the checked-in baseline stays the authoritative
    DDL source and is never regenerated from these deltas: greenfield
    deployments apply the baseline and then replay the deltas, and a delta is
@@ -42,11 +41,12 @@ application-root directories:
 3. The plugin's embedded compatibility runner
    (`plugins/sdkwork-memory-plugin-native-sql`, version keys in `store.rs`) is a
    test/local-tool bootstrap only. It embeds the baseline plus every
-   post-baseline PostgreSQL delta (0001-0005) — including
-   `0004_candidate_job_linkage`, which adds `ai_candidate.learning_job_uuid`
-   and `ai_eval_run.version`, and `0005_usage_daily`, which adds the
-   `ai_usage_daily` usage-fact table (mirrored by SQLite fixture migration
-   0018) — and a structural test asserts the embedded set
+   post-baseline PostgreSQL delta (0001-0008) — including
+   `0004_candidate_job_linkage`, `0005_usage_daily` (mirrored by SQLite
+   fixture migration 0018), `0007_memory_reference_indexes` (mirrored by
+   SQLite fixture migration 0021), and
+   `0008_memory_retire_unwritten_relation_rebuild_job` (mirrored by SQLite
+   fixture migration 0020) — and a structural test asserts the embedded set
    matches the application-root delta directory, so a locally bootstrapped
    PostgreSQL carries the same schema the application-root lifecycle applies.
    Production never runs it: the store connects

@@ -770,30 +770,12 @@ idx_ai_policy_assignment_policy (tenant_id, policy_id, status)
 idx_ai_policy_assignment_validity (tenant_id, valid_from, valid_to, status)
 ```
 
-### 7.5 `ai_relation_rebuild_job`
+### 7.5 `ai_relation_rebuild_job` (retired)
 
-Rebuilds subject, entity, edge, binding, and capability projections.
-
-Key columns:
-
-```text
-id
-uuid
-tenant_id
-job_type
-state
-scope_type
-scope_id
-idempotency_key
-input_json
-result_json
-error_json
-started_at
-finished_at
-created_at
-updated_at
-version
-```
+This table was a planned projection-rebuild job queue. No runtime reader or writer ever
+enqueued or consumed it; rebuild paths run synchronously through the existing learning-job and
+implementation-migration flows. PostgreSQL migration `0008_memory_retire_unwritten_relation_rebuild_job`
+and SQLite fixture migration `0020_memory_retire_unwritten_relation_rebuild_job` retire it.
 
 ### 7.6 `ai_commercial_readiness_snapshot`
 

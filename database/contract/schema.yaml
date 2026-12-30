@@ -100,10 +100,6 @@ tables:
     lifecycle_status: active
     owner: memory-platform
     source_migration: 0007_memory_commercial_management
-  - name: ai_relation_rebuild_job
-    lifecycle_status: active
-    owner: memory-platform
-    source_migration: 0007_memory_commercial_management
   - name: ai_commercial_readiness_snapshot
     lifecycle_status: active
     owner: memory-platform

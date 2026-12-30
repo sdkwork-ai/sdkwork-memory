@@ -162,13 +162,6 @@
       "source_migration": "0007_memory_commercial_management"
     },
     {
-      "table_name": "ai_relation_rebuild_job",
-      "owner": "memory-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "source_migration": "0007_memory_commercial_management"
-    },
-    {
       "table_name": "ai_commercial_readiness_snapshot",
       "owner": "memory-platform",
       "compliance_level": "L2",

@@ -152,6 +152,18 @@ const POSTGRES_EMBEDDED_PHASE1_MIGRATIONS: &[(&str, &str)] = &[
             "../../../database/migrations/postgres/0006_memory_organization_scope.up.sql"
         ),
     ),
+    (
+        "0007",
+        include_str!(
+            "../../../database/migrations/postgres/0007_memory_reference_indexes.up.sql"
+        ),
+    ),
+    (
+        "0008",
+        include_str!(
+            "../../../database/migrations/postgres/0008_memory_retire_unwritten_relation_rebuild_job.up.sql"
+        ),
+    ),
 ];
 
 /// Embedded SQLite compatibility bootstrap, applied in order. Appending a migration
@@ -264,6 +276,18 @@ const SQLITE_EMBEDDED_PHASE1_MIGRATIONS: &[(&str, &str)] = &[
         "0019",
         include_str!(
             "../../../tests/fixtures/database/sqlite/migrations/0019_memory_organization_scope.up.sql"
+        ),
+    ),
+    (
+        "0020",
+        include_str!(
+            "../../../tests/fixtures/database/sqlite/migrations/0020_memory_retire_unwritten_relation_rebuild_job.up.sql"
+        ),
+    ),
+    (
+        "0021",
+        include_str!(
+            "../../../tests/fixtures/database/sqlite/migrations/0021_memory_reference_indexes.up.sql"
         ),
     ),
 ];
@@ -7834,7 +7858,7 @@ mod embedded_migration_guard_tests {
             .expect("sqlite embedded migration list is never empty");
         // Deliberately pinned: adding a fixture migration updates the list and
         // this expectation together, so the guard can never silently trail.
-        assert_eq!(*last_version, "0019");
+        assert_eq!(*last_version, "0021");
         assert!(!last_sql.is_empty());
     }
 
@@ -7843,7 +7867,7 @@ mod embedded_migration_guard_tests {
         let (last_version, last_sql) = POSTGRES_EMBEDDED_PHASE1_MIGRATIONS
             .last()
             .expect("postgres embedded migration list is never empty");
-        assert_eq!(*last_version, "0006");
+        assert_eq!(*last_version, "0008");
         assert!(!last_sql.is_empty());
     }
 

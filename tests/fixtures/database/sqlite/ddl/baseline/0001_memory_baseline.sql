@@ -33,7 +33,6 @@ CREATE TABLE IF NOT EXISTS ai_event (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL,
   user_id INTEGER,
   actor_type TEXT NOT NULL,
@@ -65,7 +64,6 @@ CREATE TABLE IF NOT EXISTS ai_record (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL,
   user_id INTEGER,
   scope TEXT NOT NULL,
@@ -112,7 +110,6 @@ CREATE TABLE IF NOT EXISTS ai_record_source (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   memory_id INTEGER NOT NULL,
   event_id INTEGER NOT NULL,
   source_role TEXT NOT NULL,
@@ -129,7 +126,6 @@ CREATE TABLE IF NOT EXISTS ai_candidate (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL,
   user_id INTEGER,
   candidate_type TEXT NOT NULL,
@@ -159,7 +155,6 @@ CREATE TABLE IF NOT EXISTS ai_habit (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
   habit_key TEXT NOT NULL,
@@ -187,7 +182,6 @@ CREATE TABLE IF NOT EXISTS ai_retrieval_trace (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER,
   retrieval_profile_id INTEGER,
   actor_id TEXT,
@@ -208,7 +202,6 @@ CREATE TABLE IF NOT EXISTS ai_retrieval_hit (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   retrieval_trace_id INTEGER NOT NULL,
   memory_id INTEGER,
   retriever_name TEXT NOT NULL,
@@ -229,7 +222,6 @@ CREATE TABLE IF NOT EXISTS ai_context_pack (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   retrieval_trace_id INTEGER,
   actor_id TEXT,
   query_text TEXT,
@@ -247,7 +239,6 @@ CREATE TABLE IF NOT EXISTS ai_index (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER,
   index_kind TEXT NOT NULL,
   implementation_profile_id INTEGER,
@@ -269,7 +260,6 @@ CREATE TABLE IF NOT EXISTS ai_retrieval_profile (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER,
   name TEXT NOT NULL,
   strategy TEXT NOT NULL,
@@ -291,7 +281,6 @@ CREATE TABLE IF NOT EXISTS ai_implementation_profile (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   name TEXT NOT NULL,
   implementation_kind TEXT NOT NULL,
   role TEXT NOT NULL,
@@ -311,7 +300,6 @@ CREATE TABLE IF NOT EXISTS ai_provider_binding (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   provider_kind TEXT NOT NULL,
   provider_code TEXT NOT NULL,
   display_name TEXT NOT NULL,
@@ -334,7 +322,6 @@ CREATE TABLE IF NOT EXISTS ai_eval_run (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   eval_type TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('accepted','queued','running','succeeded','failed','dead')),
   metrics_json TEXT,
@@ -349,7 +336,6 @@ CREATE TABLE IF NOT EXISTS ai_audit_log (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   actor_type TEXT NOT NULL,
   actor_id TEXT,
   action TEXT NOT NULL,
@@ -370,7 +356,6 @@ CREATE TABLE IF NOT EXISTS ai_outbox_event (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   aggregate_type TEXT NOT NULL,
   aggregate_id TEXT NOT NULL,
   event_type TEXT NOT NULL,
@@ -493,7 +478,6 @@ CREATE INDEX IF NOT EXISTS idx_ai_outbox_state
 CREATE TABLE IF NOT EXISTS ai_tenant_preference (
   id BIGINT NOT NULL PRIMARY KEY,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   user_id INTEGER,
   preference_key TEXT NOT NULL,
   preference_json TEXT NOT NULL,
@@ -503,7 +487,7 @@ CREATE TABLE IF NOT EXISTS ai_tenant_preference (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_tenant_preference_scope
-  ON ai_tenant_preference (tenant_id, organization_id, user_id, preference_key);
+  ON ai_tenant_preference (tenant_id, user_id, preference_key);
 
 -- source: tests/fixtures/database/sqlite/migrations/0004_memory_learning_job.up.sql
 -- Async learning/governance job queue (schema-registry 002-memory-learning.yaml).
@@ -512,7 +496,6 @@ CREATE TABLE IF NOT EXISTS ai_learning_job (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER REFERENCES ai_space(id),
   job_type TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('queued','running','succeeded','failed','dead')),
@@ -587,7 +570,6 @@ CREATE TABLE IF NOT EXISTS ai_entity (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL REFERENCES ai_space(id),
   entity_type TEXT NOT NULL,
   canonical_name TEXT NOT NULL,
@@ -614,7 +596,6 @@ CREATE TABLE IF NOT EXISTS ai_edge (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL REFERENCES ai_space(id),
   source_entity_id INTEGER NOT NULL REFERENCES ai_entity(id),
   target_entity_id INTEGER NOT NULL REFERENCES ai_entity(id),
@@ -647,7 +628,6 @@ CREATE TABLE IF NOT EXISTS ai_policy (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   policy_type TEXT NOT NULL,
   scope TEXT NOT NULL,
   scope_ref TEXT,
@@ -701,7 +681,6 @@ CREATE TABLE IF NOT EXISTS ai_memory_binding (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER REFERENCES ai_space(id),
   binding_kind TEXT NOT NULL,
   source_subject_id INTEGER REFERENCES ai_subject(id),
@@ -760,7 +739,6 @@ CREATE TABLE IF NOT EXISTS ai_capability_binding (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   capability_code TEXT NOT NULL,
   target_type TEXT NOT NULL,
   target_id INTEGER NOT NULL,
@@ -798,7 +776,6 @@ CREATE TABLE IF NOT EXISTS ai_policy_assignment (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   policy_id INTEGER NOT NULL REFERENCES ai_policy(id),
   target_type TEXT NOT NULL,
   target_id INTEGER NOT NULL,
@@ -832,7 +809,6 @@ CREATE TABLE IF NOT EXISTS ai_relation_rebuild_job (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   job_type TEXT NOT NULL,
   state TEXT NOT NULL,
   scope_type TEXT NOT NULL,
@@ -866,7 +842,6 @@ CREATE TABLE IF NOT EXISTS ai_commercial_readiness_snapshot (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   implementation_profile_id INTEGER REFERENCES ai_implementation_profile(id),
   score REAL NOT NULL,
   state TEXT NOT NULL,
@@ -977,7 +952,6 @@ CREATE TABLE IF NOT EXISTS ai_feedback (
   id BIGINT NOT NULL PRIMARY KEY,
   uuid TEXT NOT NULL,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   space_id INTEGER NOT NULL,
   actor_id TEXT,
   target_type TEXT NOT NULL,
@@ -1081,7 +1055,6 @@ ALTER TABLE ai_eval_run ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS ai_usage_daily (
   id BIGINT NOT NULL PRIMARY KEY,
   tenant_id INTEGER NOT NULL,
-  organization_id INTEGER NOT NULL DEFAULT 0,
   day TEXT NOT NULL,
   metric TEXT NOT NULL,
   delta INTEGER NOT NULL DEFAULT 0,
@@ -1090,7 +1063,174 @@ CREATE TABLE IF NOT EXISTS ai_usage_daily (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_usage_daily_day_metric
-  ON ai_usage_daily (tenant_id, organization_id, day, metric);
+  ON ai_usage_daily (tenant_id, day, metric);
 
 CREATE INDEX IF NOT EXISTS idx_ai_usage_daily_tenant_day
   ON ai_usage_daily (tenant_id, day);
+
+-- source: tests/fixtures/database/sqlite/migrations/0019_memory_organization_scope.up.sql
+-- Organization scope lane for every memory business table (SQLite parity
+-- of PostgreSQL migration 0006_memory_organization_scope): TENANT logins
+-- bind sentinel 0, ORGANIZATION logins bind the verified organization id.
+ALTER TABLE ai_event ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_record ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_record_source ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_candidate ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_habit ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_retrieval_trace ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_retrieval_hit ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_context_pack ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_index ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_retrieval_profile ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_implementation_profile ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_provider_binding ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_eval_run ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_audit_log ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_outbox_event ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_tenant_preference ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_learning_job ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_entity ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_edge ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_policy ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_memory_binding ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_capability_binding ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_policy_assignment ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_relation_rebuild_job ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_commercial_readiness_snapshot ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_feedback ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_usage_daily ADD COLUMN organization_id INTEGER NOT NULL DEFAULT 0;
+
+-- Backfill existing rows from their owning space lane (tenant sentinel stays 0).
+UPDATE ai_event SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_event.space_id AND s.tenant_id = ai_event.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_event.space_id AND s.tenant_id = ai_event.tenant_id AND s.organization_id <> 0);
+UPDATE ai_record SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_record.space_id AND s.tenant_id = ai_record.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_record.space_id AND s.tenant_id = ai_record.tenant_id AND s.organization_id <> 0);
+UPDATE ai_candidate SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_candidate.space_id AND s.tenant_id = ai_candidate.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_candidate.space_id AND s.tenant_id = ai_candidate.tenant_id AND s.organization_id <> 0);
+UPDATE ai_habit SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_habit.space_id AND s.tenant_id = ai_habit.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_habit.space_id AND s.tenant_id = ai_habit.tenant_id AND s.organization_id <> 0);
+UPDATE ai_retrieval_trace SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_retrieval_trace.space_id AND s.tenant_id = ai_retrieval_trace.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_retrieval_trace.space_id AND s.tenant_id = ai_retrieval_trace.tenant_id AND s.organization_id <> 0);
+UPDATE ai_index SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_index.space_id AND s.tenant_id = ai_index.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_index.space_id AND s.tenant_id = ai_index.tenant_id AND s.organization_id <> 0);
+UPDATE ai_retrieval_profile SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_retrieval_profile.space_id AND s.tenant_id = ai_retrieval_profile.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_retrieval_profile.space_id AND s.tenant_id = ai_retrieval_profile.tenant_id AND s.organization_id <> 0);
+UPDATE ai_learning_job SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_learning_job.space_id AND s.tenant_id = ai_learning_job.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_learning_job.space_id AND s.tenant_id = ai_learning_job.tenant_id AND s.organization_id <> 0);
+UPDATE ai_entity SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_entity.space_id AND s.tenant_id = ai_entity.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_entity.space_id AND s.tenant_id = ai_entity.tenant_id AND s.organization_id <> 0);
+UPDATE ai_edge SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_edge.space_id AND s.tenant_id = ai_edge.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_edge.space_id AND s.tenant_id = ai_edge.tenant_id AND s.organization_id <> 0);
+UPDATE ai_memory_binding SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_memory_binding.space_id AND s.tenant_id = ai_memory_binding.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_memory_binding.space_id AND s.tenant_id = ai_memory_binding.tenant_id AND s.organization_id <> 0);
+UPDATE ai_feedback SET organization_id = COALESCE((SELECT s.organization_id FROM ai_space s WHERE s.id = ai_feedback.space_id AND s.tenant_id = ai_feedback.tenant_id), 0) WHERE organization_id = 0 AND EXISTS (SELECT 1 FROM ai_space s WHERE s.id = ai_feedback.space_id AND s.tenant_id = ai_feedback.tenant_id AND s.organization_id <> 0);
+UPDATE ai_record_source SET organization_id = COALESCE((SELECT r.organization_id FROM ai_record r WHERE r.id = ai_record_source.memory_id AND r.tenant_id = ai_record_source.tenant_id), 0) WHERE organization_id = 0;
+UPDATE ai_context_pack SET organization_id = COALESCE((SELECT t.organization_id FROM ai_retrieval_trace t WHERE t.id = ai_context_pack.retrieval_trace_id AND t.tenant_id = ai_context_pack.tenant_id), 0) WHERE organization_id = 0;
+UPDATE ai_retrieval_hit SET organization_id = COALESCE((SELECT r.organization_id FROM ai_record r WHERE r.id = ai_retrieval_hit.memory_id AND r.tenant_id = ai_retrieval_hit.tenant_id), (SELECT t.organization_id FROM ai_retrieval_trace t WHERE t.id = ai_retrieval_hit.retrieval_trace_id AND t.tenant_id = ai_retrieval_hit.tenant_id), 0) WHERE organization_id = 0;
+
+-- Preferences are an organization-lane resource too.
+DROP INDEX IF EXISTS uk_ai_tenant_preference_scope;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_tenant_preference_scope
+  ON ai_tenant_preference (tenant_id, organization_id, user_id, preference_key);
+
+-- Usage facts are aggregated per organization lane too.
+DROP INDEX IF EXISTS uk_ai_usage_daily_day_metric;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_usage_daily_day_metric
+  ON ai_usage_daily (tenant_id, organization_id, day, metric);
+
+-- source: tests/fixtures/database/sqlite/migrations/0020_memory_retire_unwritten_relation_rebuild_job.up.sql
+-- Retire ai_relation_rebuild_job; SQLite parity of PostgreSQL migration
+-- 0008_memory_retire_unwritten_relation_rebuild_job.
+DROP TABLE IF EXISTS ai_relation_rebuild_job;
+
+-- source: tests/fixtures/database/sqlite/migrations/0021_memory_reference_indexes.up.sql
+-- Reference/foreign-key supporting indexes for SQLite parity of PostgreSQL
+-- migration 0007_memory_reference_indexes.
+
+CREATE INDEX IF NOT EXISTS idx_ai_event_space_id
+  ON ai_event (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_record_space_id
+  ON ai_record (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_record_supersedes_memory_id
+  ON ai_record (supersedes_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_record_superseded_by_memory_id
+  ON ai_record (superseded_by_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_record_source_memory_id
+  ON ai_record_source (memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_record_source_event_id
+  ON ai_record_source (event_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_candidate_space_id
+  ON ai_candidate (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_candidate_target_memory_id
+  ON ai_candidate (target_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_habit_space_id
+  ON ai_habit (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_habit_promoted_memory_id
+  ON ai_habit (promoted_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_retrieval_hit_retrieval_trace_id
+  ON ai_retrieval_hit (retrieval_trace_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_retrieval_hit_memory_id
+  ON ai_retrieval_hit (memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_context_pack_retrieval_trace_id
+  ON ai_context_pack (retrieval_trace_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_learning_job_space_id
+  ON ai_learning_job (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_entity_space_id
+  ON ai_entity (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_edge_space_id
+  ON ai_edge (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_edge_source_entity_id
+  ON ai_edge (source_entity_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_edge_target_entity_id
+  ON ai_edge (target_entity_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_edge_source_memory_id
+  ON ai_edge (source_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_subject_default_space_id
+  ON ai_subject (default_space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_space_id
+  ON ai_memory_binding (space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_source_subject_id
+  ON ai_memory_binding (source_subject_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_source_entity_id
+  ON ai_memory_binding (source_entity_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_source_memory_id
+  ON ai_memory_binding (source_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_target_subject_id
+  ON ai_memory_binding (target_subject_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_target_entity_id
+  ON ai_memory_binding (target_entity_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_target_memory_id
+  ON ai_memory_binding (target_memory_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_target_space_id
+  ON ai_memory_binding (target_space_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_memory_binding_retrieval_profile_id
+  ON ai_memory_binding (retrieval_profile_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_capability_binding_retrieval_profile_id
+  ON ai_capability_binding (retrieval_profile_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_capability_binding_implementation_profile_id
+  ON ai_capability_binding (implementation_profile_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_policy_assignment_policy_id
+  ON ai_policy_assignment (policy_id);
+
+CREATE INDEX IF NOT EXISTS idx_ai_commercial_readiness_snapshot_implementation_profile_id
+  ON ai_commercial_readiness_snapshot (implementation_profile_id);
