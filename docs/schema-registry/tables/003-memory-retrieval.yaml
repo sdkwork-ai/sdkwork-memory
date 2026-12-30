@@ -29,27 +29,6 @@ tables:
       - { name: uk_ai_index_uuid, unique: true, columns: [tenant_id, uuid] }
       - { name: uk_ai_index_kind_space, unique: true, columns: [tenant_id, space_id, index_kind, schema_version] }
       - { name: idx_ai_index_status, columns: [tenant_id, space_id, index_kind, status] }
-  - table: ai_index_entry
-    profile: projection
-    compliance_level: L2
-    system_of_record: false
-    description: Provider-neutral pointer to derived index state; vector payloads may be externalized while canonical memory stays in ai_record.
-    columns:
-      - { name: id, type: bigint, constraints: [primary_key, snowflake] }
-      - { name: uuid, type: varchar(64), constraints: [required, public_id] }
-      - { name: tenant_id, type: bigint, constraints: [required] }
-      - { name: index_id, type: bigint, constraints: [required], references: ai_index.id }
-      - { name: memory_id, type: bigint, nullable: true, references: ai_record.id }
-      - { name: event_id, type: bigint, nullable: true, references: ai_event.id }
-      - { name: entry_kind, type: varchar(32), constraints: ["enum: [memory, event, entity, edge, file_line, external_ref]"] }
-      - { name: entry_hash, type: varchar(128), constraints: [required] }
-      - { name: external_ref, type: varchar(512), nullable: true }
-      - { name: payload_json, type: json, nullable: true }
-      - { name: indexed_at, type: timestamp, constraints: [required] }
-    indexes:
-      - { name: uk_ai_index_entry_uuid, unique: true, columns: [tenant_id, uuid] }
-      - { name: uk_ai_index_entry_memory, unique: true, columns: [tenant_id, index_id, memory_id, entry_kind], predicate: "memory_id IS NOT NULL" }
-      - { name: idx_ai_index_entry_hash, columns: [tenant_id, index_id, entry_hash] }
   - table: ai_retrieval_profile
     profile: dictionary_entity
     compliance_level: L2

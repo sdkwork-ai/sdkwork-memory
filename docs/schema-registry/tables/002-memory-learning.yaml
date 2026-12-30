@@ -64,26 +64,6 @@ tables:
       - { name: uk_ai_habit_uuid, unique: true, columns: [tenant_id, uuid] }
       - { name: uk_ai_habit_key, unique: true, columns: [tenant_id, space_id, user_id, habit_key] }
       - { name: idx_ai_habit_stage, columns: [tenant_id, space_id, stage, confidence, updated_at] }
-  - table: ai_habit_signal
-    profile: event_log
-    compliance_level: L2
-    system_of_record: true
-    description: Evidence signal attached to habit scoring and promotion/decay decisions.
-    columns:
-      - { name: id, type: bigint, constraints: [primary_key, snowflake] }
-      - { name: uuid, type: varchar(64), constraints: [required, public_id] }
-      - { name: tenant_id, type: bigint, constraints: [required] }
-      - { name: habit_id, type: bigint, constraints: [required], references: ai_habit.id }
-      - { name: event_id, type: bigint, nullable: true, references: ai_event.id }
-      - { name: signal_type, type: varchar(64), constraints: [required] }
-      - { name: signal_strength, type: decimal(5,4), constraints: ["range: 0..1"] }
-      - { name: observed_at, type: timestamp, constraints: [required] }
-      - { name: payload_json, type: json, nullable: true }
-      - { name: created_at, type: timestamp, constraints: [required] }
-    indexes:
-      - { name: uk_ai_habit_signal_uuid, unique: true, columns: [tenant_id, uuid] }
-      - { name: idx_ai_habit_signal_habit, columns: [tenant_id, habit_id, observed_at] }
-      - { name: idx_ai_habit_signal_event, columns: [tenant_id, event_id] }
   - table: ai_learning_job
     profile: event_log
     compliance_level: L2
@@ -110,4 +90,27 @@ tables:
       - { name: uk_ai_learning_job_uuid, unique: true, columns: [tenant_id, uuid] }
       - { name: uk_ai_learning_job_idempotency, unique: true, columns: [tenant_id, job_type, idempotency_key], predicate: "idempotency_key IS NOT NULL" }
       - { name: idx_ai_learning_job_state, columns: [tenant_id, job_type, state, priority, created_at] }
+  - table: ai_feedback
+    profile: event_log
+    compliance_level: L2
+    system_of_record: true
+    description: Durable user feedback signal attached to a memory record, candidate, or retrieval target.
+    columns:
+      - { name: id, type: bigint, constraints: [primary_key, snowflake] }
+      - { name: uuid, type: varchar(64), constraints: [required, public_id] }
+      - { name: tenant_id, type: bigint, constraints: [required] }
+      - { name: organization_id, type: bigint, constraints: [required] }
+      - { name: space_id, type: bigint, constraints: [required], references: ai_space.id }
+      - { name: actor_id, type: varchar(128), nullable: true }
+      - { name: target_type, type: varchar(32), constraints: [required] }
+      - { name: target_id, type: bigint, constraints: [required] }
+      - { name: feedback_type, type: varchar(32), constraints: [required] }
+      - { name: rating, type: int32, nullable: true }
+      - { name: comment, type: text, nullable: true }
+      - { name: metadata_json, type: json, nullable: true }
+      - { name: created_at, type: timestamp, constraints: [required] }
+    indexes:
+      - { name: uk_ai_feedback_uuid, unique: true, columns: [tenant_id, uuid] }
+      - { name: idx_ai_feedback_target, columns: [tenant_id, space_id, target_type, target_id] }
+
 serialization: { int64: string, decimal: string, time: iso8601_utc }

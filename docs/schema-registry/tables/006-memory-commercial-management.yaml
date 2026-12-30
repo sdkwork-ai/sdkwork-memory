@@ -198,4 +198,22 @@ tables:
     indexes:
       - { name: uk_ai_commercial_readiness_uuid, unique: true, columns: [tenant_id, uuid] }
       - { name: idx_ai_commercial_readiness_tenant, unique: true, columns: [tenant_id, implementation_profile_id] }
+  - table: ai_usage_daily
+    profile: snapshot
+    compliance_level: L2
+    system_of_record: true
+    description: Per-tenant, per-organization daily usage aggregate charged by journaled memory mutations, event ingest, and retrieval traces.
+    columns:
+      - { name: id, type: bigint, constraints: [primary_key, snowflake] }
+      - { name: tenant_id, type: bigint, constraints: [required] }
+      - { name: organization_id, type: bigint, constraints: [required] }
+      - { name: day, type: text, constraints: [required] }
+      - { name: metric, type: text, constraints: [required] }
+      - { name: delta, type: bigint, constraints: [required] }
+      - { name: updated_at, type: timestamp, constraints: [required] }
+      - { name: version, type: bigint, constraints: [required, "min: 0"] }
+    indexes:
+      - { name: uk_ai_usage_daily_day_metric, unique: true, columns: [tenant_id, organization_id, day, metric] }
+      - { name: idx_ai_usage_daily_tenant_day, columns: [tenant_id, day] }
+
 serialization: { int64: string, decimal: string, time: iso8601_utc }

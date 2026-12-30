@@ -113,17 +113,6 @@
       "source_migration": "0004_ai_learning_job"
     },
     {
-      "table_name": "ai_record_fts",
-      "owner": "memory-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active",
-      "engines": ["sqlite"],
-      "kind": "virtual_table",
-      "virtual_engine": "fts5",
-      "source_migration": "0005_ai_record_fulltext_search",
-      "note": "P2-8: sqlite-only FTS5 virtual table. postgres uses ai_record.search_document TSVECTOR column instead."
-    },
-    {
       "table_name": "ai_entity",
       "owner": "memory-platform",
       "compliance_level": "L2",
@@ -185,23 +174,18 @@
       "compliance_level": "L2",
       "lifecycle_status": "active",
       "source_migration": "0007_memory_commercial_management"
-    }
-  ],
-  "engine_overrides": {
-    "postgres": {
-      "ai_record": {
-        "columns": [
-          {
-            "name": "search_document",
-            "type": "tsvector",
-            "nullable": true,
-            "maintained_by": "trigger",
-            "trigger": "trg_ai_record_search_document",
-            "source_migration": "0005_ai_record_fulltext_search"
-          }
-        ]
-      }
     },
-    "sqlite": {}
-  }
+    {
+      "table_name": "ai_feedback",
+      "owner": "memory-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active"
+    },
+    {
+      "table_name": "ai_usage_daily",
+      "owner": "memory-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active"
+    }
+  ]
 }

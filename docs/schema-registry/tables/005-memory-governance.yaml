@@ -73,4 +73,22 @@ tables:
     indexes:
       - { name: uk_ai_outbox_event_uuid, unique: true, columns: [tenant_id, uuid] }
       - { name: idx_ai_outbox_state, columns: [tenant_id, publish_state, created_at] }
+  - table: ai_tenant_preference
+    profile: tenant_entity
+    compliance_level: L2
+    system_of_record: true
+    description: Tenant-level and optional user-level preference store keyed by organization lane and preference key.
+    columns:
+      - { name: id, type: bigint, constraints: [primary_key, snowflake] }
+      - { name: tenant_id, type: bigint, constraints: [required] }
+      - { name: organization_id, type: bigint, constraints: [required] }
+      - { name: user_id, type: bigint, nullable: true }
+      - { name: preference_key, type: text, constraints: [required] }
+      - { name: preference_json, type: text, constraints: [required] }
+      - { name: created_at, type: timestamp, constraints: [required] }
+      - { name: updated_at, type: timestamp, constraints: [required] }
+      - { name: version, type: bigint, constraints: [required, "min: 0"] }
+    indexes:
+      - { name: uk_ai_tenant_preference_scope, unique: true, columns: [tenant_id, organization_id, user_id, preference_key], predicate: "NULLS NOT DISTINCT" }
+
 serialization: { int64: string, decimal: string, time: iso8601_utc }
