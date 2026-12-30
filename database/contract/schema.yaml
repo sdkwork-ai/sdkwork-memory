@@ -108,6 +108,12 @@ tables:
     lifecycle_status: active
     owner: memory-platform
     source_migration: 0007_memory_commercial_management
+  - name: ai_feedback
+    lifecycle_status: active
+    owner: memory-platform
+  - name: ai_usage_daily
+    lifecycle_status: active
+    owner: memory-platform
 # Engine-specific column overrides for dual-engine parity.
 # P2-8: postgres maintains ai_record.search_document via a BEFORE INSERT/UPDATE
 # trigger (see migrations/postgres/0005). sqlite has no equivalent column.
@@ -122,9 +128,3 @@ engine_overrides:
           trigger: trg_ai_record_search_document
           source_migration: 0005_memory_record_fulltext_search
   sqlite: {}
-  - name: ai_feedback
-    lifecycle_status: active
-    owner: memory-platform
-  - name: ai_usage_daily
-    lifecycle_status: active
-    owner: memory-platform
