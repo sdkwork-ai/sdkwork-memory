@@ -1,0 +1,695 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:10e4dcf72bcdcd3a613f0314607650271eed006f415ac2a0910af2cba19de0c9",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-memory-sdk",
+  "sdkName": "sdkwork-memory-sdk",
+  "title": "SDKWork Memory Open API SDK",
+  "sdkOwner": "sdkwork-memory",
+  "apiAuthority": "sdkwork-memory-open-api",
+  "apiPrefix": "/mem/v3/api",
+  "surface": "open-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "api-key"
+  ],
+  "primaryClient": "SdkworkMemoryOpenClient",
+  "packageName": "@sdkwork/memory-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/memory-sdk",
+      "transportPackageName": "sdkwork-memory-sdk-generated-typescript",
+      "workspace": "sdkwork-memory-sdk-typescript",
+      "generatedOutput": "sdkwork-memory-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-memory-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/memory-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "memory.candidates",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "candidates.list",
+          "callPath": "memory.candidates.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/candidates",
+          "auth": "api-key",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "candidates.retrieve",
+          "callPath": "memory.candidates.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/candidates/{candidateId}",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.capabilities",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "capabilities.retrieve",
+          "callPath": "memory.capabilities.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/capabilities",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.contextPacks",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "contextPacks.create",
+          "callPath": "memory.contextPacks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/context_packs",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "contextPacks.retrieve",
+          "callPath": "memory.contextPacks.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/context_packs/{contextPackId}",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.edges",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "edges.list",
+          "callPath": "memory.edges.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/edges",
+          "auth": "api-key",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "edges.create",
+          "callPath": "memory.edges.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/edges",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "edges.retrieve",
+          "callPath": "memory.edges.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/edges/{edgeId}",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "edges.update",
+          "callPath": "memory.edges.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/mem/v3/api/memory/edges/{edgeId}",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "edges.delete",
+          "callPath": "memory.edges.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/mem/v3/api/memory/edges/{edgeId}",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.entities",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "entities.list",
+          "callPath": "memory.entities.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/entities",
+          "auth": "api-key",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "entities.create",
+          "callPath": "memory.entities.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/entities",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "entities.retrieve",
+          "callPath": "memory.entities.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/entities/{entityId}",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "entities.update",
+          "callPath": "memory.entities.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/mem/v3/api/memory/entities/{entityId}",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.events",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "events.create",
+          "callPath": "memory.events.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/events",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "events.retrieve",
+          "callPath": "memory.events.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/events/{eventId}",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.extractions",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "extractions.create",
+          "callPath": "memory.extractions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/extractions",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.feedback",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "feedback.create",
+          "callPath": "memory.feedback.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/feedback",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.ping",
+          "callPath": "memory.mem0.ping",
+          "action": "ping",
+          "httpMethod": "GET",
+          "path": "/v1/ping/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.entity",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.entity.list",
+          "callPath": "memory.mem0.entity.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/v1/entities/",
+          "auth": "api-key",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "mem0.entity.delete",
+          "callPath": "memory.mem0.entity.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/v2/entities/{entity_type}/{entity_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.entity.profile",
+          "callPath": "memory.mem0.entity.profile",
+          "action": "profile",
+          "httpMethod": "GET",
+          "path": "/v2/entities/{entity_type}/{entity_id}/profile/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.entity.remove",
+          "callPath": "memory.mem0.entity.remove",
+          "action": "remove",
+          "httpMethod": "DELETE",
+          "path": "/v1/entities/{entity_type}/{entity_id}/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.export",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.export.create",
+          "callPath": "memory.mem0.export.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/v1/exports/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.export.retrieve",
+          "callPath": "memory.mem0.export.retrieve",
+          "action": "retrieve",
+          "httpMethod": "POST",
+          "path": "/v1/exports/get/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.feedback",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.feedback.create",
+          "callPath": "memory.mem0.feedback.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/v1/feedback/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.memory",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.memory.add",
+          "callPath": "memory.mem0.memory.add",
+          "action": "add",
+          "httpMethod": "POST",
+          "path": "/v3/memories/add/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.search",
+          "callPath": "memory.mem0.memory.search",
+          "action": "search",
+          "httpMethod": "POST",
+          "path": "/v3/memories/search/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.list",
+          "callPath": "memory.mem0.memory.list",
+          "action": "list",
+          "httpMethod": "POST",
+          "path": "/v3/memories/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.removeAll",
+          "callPath": "memory.mem0.memory.removeAll",
+          "action": "removeAll",
+          "httpMethod": "DELETE",
+          "path": "/v1/memories/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.retrieve",
+          "callPath": "memory.mem0.memory.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/v1/memories/{memory_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.update",
+          "callPath": "memory.mem0.memory.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/v1/memories/{memory_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.remove",
+          "callPath": "memory.mem0.memory.remove",
+          "action": "remove",
+          "httpMethod": "DELETE",
+          "path": "/v1/memories/{memory_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.history",
+          "callPath": "memory.mem0.memory.history",
+          "action": "history",
+          "httpMethod": "GET",
+          "path": "/v1/memories/{memory_id}/history/",
+          "auth": "api-key",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "mem0.memory.batchUpdate",
+          "callPath": "memory.mem0.memory.batchUpdate",
+          "action": "batchUpdate",
+          "httpMethod": "PUT",
+          "path": "/v1/batch/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.memory.batchDelete",
+          "callPath": "memory.mem0.memory.batchDelete",
+          "action": "batchDelete",
+          "httpMethod": "DELETE",
+          "path": "/v1/batch/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.profile.job",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.profile.job.create",
+          "callPath": "memory.mem0.profile.job.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/v2/profiles/jobs/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.profile.job.retrieve",
+          "callPath": "memory.mem0.profile.job.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/v2/profiles/jobs/{job_id}/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.profile.settings",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.profile.settings.retrieve",
+          "callPath": "memory.mem0.profile.settings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/v2/profiles/settings/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.profile.settings.update",
+          "callPath": "memory.mem0.profile.settings.update",
+          "action": "update",
+          "httpMethod": "POST",
+          "path": "/v2/profiles/settings/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.project",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.project.retrieve",
+          "callPath": "memory.mem0.project.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/api/v1/orgs/organizations/{org_id}/projects/{project_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.project.update",
+          "callPath": "memory.mem0.project.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/api/v1/orgs/organizations/{org_id}/projects/{project_id}/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.summary",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.summary.create",
+          "callPath": "memory.mem0.summary.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/v1/summary/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.mem0.webhook",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "mem0.webhook.list",
+          "callPath": "memory.mem0.webhook.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/api/v1/webhooks/projects/{project_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.webhook.create",
+          "callPath": "memory.mem0.webhook.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/api/v1/webhooks/projects/{project_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.webhook.update",
+          "callPath": "memory.mem0.webhook.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/api/v1/webhooks/{webhook_id}/",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "mem0.webhook.remove",
+          "callPath": "memory.mem0.webhook.remove",
+          "action": "remove",
+          "httpMethod": "DELETE",
+          "path": "/api/v1/webhooks/{webhook_id}/",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.memories",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "memories.list",
+          "callPath": "memory.memories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/memories",
+          "auth": "api-key",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "memories.create",
+          "callPath": "memory.memories.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/memories",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "memories.retrieve",
+          "callPath": "memory.memories.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/memories/{memoryId}",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "memories.update",
+          "callPath": "memory.memories.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/mem/v3/api/memory/memories/{memoryId}",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "memories.delete",
+          "callPath": "memory.memories.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/mem/v3/api/memory/memories/{memoryId}",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "memories.deleteAll",
+          "callPath": "memory.memories.deleteAll",
+          "action": "deleteAll",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/memories/delete_all",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.providerHealth",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "providerHealth.retrieve",
+          "callPath": "memory.providerHealth.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/provider_health",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.retrievals",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "retrievals.create",
+          "callPath": "memory.retrievals.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/mem/v3/api/memory/retrievals",
+          "auth": "api-key",
+          "summary": ""
+        },
+        {
+          "operationId": "retrievals.retrieve",
+          "callPath": "memory.retrievals.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/mem/v3/api/memory/retrievals/{retrievalId}",
+          "auth": "api-key",
+          "summary": ""
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/memory-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-memory-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "powershell -ExecutionPolicy Bypass -File tools/verify_phase1.ps1"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

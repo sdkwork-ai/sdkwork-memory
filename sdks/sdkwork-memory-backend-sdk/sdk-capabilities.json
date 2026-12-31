@@ -1,0 +1,1011 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:4e7df7b5bd88a33bd16526c8c4d9d9e0b0aea795f01fa5caa42001cc7225ec14",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-memory-backend-sdk",
+  "sdkName": "sdkwork-memory-backend-sdk",
+  "title": "SDKWork Memory Backend API SDK",
+  "sdkOwner": "sdkwork-memory",
+  "apiAuthority": "sdkwork-memory-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkMemoryBackendClient",
+  "packageName": "@sdkwork/memory-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/memory-backend-sdk",
+      "transportPackageName": "sdkwork-memory-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-memory-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-memory-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-memory-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/memory-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "memory.auditLogs",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "auditLogs.list",
+          "callPath": "memory.auditLogs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/audit_logs",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        }
+      ]
+    },
+    {
+      "name": "memory.bindings",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "bindings.list",
+          "callPath": "memory.bindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/bindings",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "bindings.create",
+          "callPath": "memory.bindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/bindings",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "bindings.retrieve",
+          "callPath": "memory.bindings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "bindings.delete",
+          "callPath": "memory.bindings.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/memory/bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.candidates",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "candidates.list",
+          "callPath": "memory.candidates.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/candidates",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "candidates.approve",
+          "callPath": "memory.candidates.approve",
+          "action": "approve",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/candidates/{candidateId}/approve",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "candidates.reject",
+          "callPath": "memory.candidates.reject",
+          "action": "reject",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/candidates/{candidateId}/reject",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.capabilities",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "capabilities.resolve",
+          "callPath": "memory.capabilities.resolve",
+          "action": "resolve",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/capabilities/resolve",
+          "auth": "dual-token",
+          "summary": "Resolves the capability bindings effective for a target. The resolved set is paged in pagination mode `cursor` (PAGINATION_SPEC section 3): pass `data.pageInfo.nextCursor` from the previous response as the request's `cursor` and omit it for the first page. Default page size 20; maximum 200."
+        }
+      ]
+    },
+    {
+      "name": "memory.capabilityBindings",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "capabilityBindings.list",
+          "callPath": "memory.capabilityBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/capability_bindings",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "capabilityBindings.create",
+          "callPath": "memory.capabilityBindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/capability_bindings",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "capabilityBindings.retrieve",
+          "callPath": "memory.capabilityBindings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/capability_bindings/{capabilityBindingId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "capabilityBindings.delete",
+          "callPath": "memory.capabilityBindings.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/memory/capability_bindings/{capabilityBindingId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.commercialReadiness",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "commercialReadiness.retrieve",
+          "callPath": "memory.commercialReadiness.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/commercial_readiness",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "commercialReadiness.rebuild",
+          "callPath": "memory.commercialReadiness.rebuild",
+          "action": "rebuild",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/commercial_readiness/rebuild",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.consolidationJobs",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "consolidationJobs.list",
+          "callPath": "memory.consolidationJobs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/consolidation_jobs",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "consolidationJobs.create",
+          "callPath": "memory.consolidationJobs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/consolidation_jobs",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "consolidationJobs.retrieve",
+          "callPath": "memory.consolidationJobs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/consolidation_jobs/{jobId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.edges",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "edges.list",
+          "callPath": "memory.edges.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/edges",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "edges.create",
+          "callPath": "memory.edges.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/edges",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "edges.retrieve",
+          "callPath": "memory.edges.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/edges/{edgeId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "edges.update",
+          "callPath": "memory.edges.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/edges/{edgeId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "edges.delete",
+          "callPath": "memory.edges.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/memory/edges/{edgeId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.entities",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "entities.list",
+          "callPath": "memory.entities.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/entities",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "entities.create",
+          "callPath": "memory.entities.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/entities",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "entities.retrieve",
+          "callPath": "memory.entities.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/entities/{entityId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "entities.update",
+          "callPath": "memory.entities.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/entities/{entityId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.evalRuns",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "evalRuns.list",
+          "callPath": "memory.evalRuns.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/eval_runs",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "evalRuns.create",
+          "callPath": "memory.evalRuns.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/eval_runs",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "evalRuns.retrieve",
+          "callPath": "memory.evalRuns.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/eval_runs/{evalRunId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.events",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "events.list",
+          "callPath": "memory.events.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/events",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "events.retrieve",
+          "callPath": "memory.events.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/events/{eventId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.extractionJobs",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "extractionJobs.list",
+          "callPath": "memory.extractionJobs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/extraction_jobs",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "extractionJobs.create",
+          "callPath": "memory.extractionJobs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/extraction_jobs",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "extractionJobs.retrieve",
+          "callPath": "memory.extractionJobs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/extraction_jobs/{jobId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.implementationProfiles",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "implementationProfiles.list",
+          "callPath": "memory.implementationProfiles.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/implementation_profiles",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "implementationProfiles.create",
+          "callPath": "memory.implementationProfiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/implementation_profiles",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "implementationProfiles.retrieve",
+          "callPath": "memory.implementationProfiles.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/implementation_profiles/{implementationProfileId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "implementationProfiles.update",
+          "callPath": "memory.implementationProfiles.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/implementation_profiles/{implementationProfileId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.indexes",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "indexes.list",
+          "callPath": "memory.indexes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/indexes",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "indexes.create",
+          "callPath": "memory.indexes.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/indexes",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "indexes.retrieve",
+          "callPath": "memory.indexes.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/indexes/{indexId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "indexes.update",
+          "callPath": "memory.indexes.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/indexes/{indexId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "indexes.rebuild",
+          "callPath": "memory.indexes.rebuild",
+          "action": "rebuild",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/indexes/{indexId}/rebuild",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.memories",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "memories.list",
+          "callPath": "memory.memories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/memories",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "memories.retrieve",
+          "callPath": "memory.memories.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/memories/{memoryId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "memories.update",
+          "callPath": "memory.memories.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/memories/{memoryId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "memories.supersede",
+          "callPath": "memory.memories.supersede",
+          "action": "supersede",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/memories/{memoryId}/supersede",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.migrationJobs",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "migrationJobs.list",
+          "callPath": "memory.migrationJobs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/migration_jobs",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "migrationJobs.create",
+          "callPath": "memory.migrationJobs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/migration_jobs",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "migrationJobs.retrieve",
+          "callPath": "memory.migrationJobs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/migration_jobs/{migrationJobId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.policies",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "policies.list",
+          "callPath": "memory.policies.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/policies",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "policies.create",
+          "callPath": "memory.policies.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/policies",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "policies.retrieve",
+          "callPath": "memory.policies.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/policies/{policyId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "policies.update",
+          "callPath": "memory.policies.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/policies/{policyId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "policies.delete",
+          "callPath": "memory.policies.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/memory/policies/{policyId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.policyAssignments",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "policyAssignments.list",
+          "callPath": "memory.policyAssignments.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/policy_assignments",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "policyAssignments.create",
+          "callPath": "memory.policyAssignments.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/policy_assignments",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "policyAssignments.retrieve",
+          "callPath": "memory.policyAssignments.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/policy_assignments/{policyAssignmentId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "policyAssignments.update",
+          "callPath": "memory.policyAssignments.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/policy_assignments/{policyAssignmentId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "policyAssignments.delete",
+          "callPath": "memory.policyAssignments.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/memory/policy_assignments/{policyAssignmentId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.providerBindings",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "providerBindings.list",
+          "callPath": "memory.providerBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/provider_bindings",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "providerBindings.create",
+          "callPath": "memory.providerBindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/provider_bindings",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "providerBindings.update",
+          "callPath": "memory.providerBindings.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/provider_bindings/{providerBindingId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.providerHealth",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "providerHealth.retrieve",
+          "callPath": "memory.providerHealth.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/provider_health",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.retentionJobs",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "retentionJobs.list",
+          "callPath": "memory.retentionJobs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/retention_jobs",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "retentionJobs.create",
+          "callPath": "memory.retentionJobs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/retention_jobs",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "retentionJobs.retrieve",
+          "callPath": "memory.retentionJobs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/retention_jobs/{retentionJobId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.retrievalProfiles",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "retrievalProfiles.list",
+          "callPath": "memory.retrievalProfiles.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/retrieval_profiles",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "retrievalProfiles.create",
+          "callPath": "memory.retrievalProfiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/retrieval_profiles",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "retrievalProfiles.retrieve",
+          "callPath": "memory.retrievalProfiles.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/retrieval_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "retrievalProfiles.update",
+          "callPath": "memory.retrievalProfiles.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/retrieval_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.retrievalTraces",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "retrievalTraces.list",
+          "callPath": "memory.retrievalTraces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/retrieval_traces",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "retrievalTraces.retrieve",
+          "callPath": "memory.retrievalTraces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/retrieval_traces/{traceId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.spaces",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "spaces.list",
+          "callPath": "memory.spaces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/spaces",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over a keyset-stable order. Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "spaces.retrieve",
+          "callPath": "memory.spaces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "spaces.update",
+          "callPath": "memory.spaces.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.subjects",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "subjects.list",
+          "callPath": "memory.subjects.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/subjects",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over uuid ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        },
+        {
+          "operationId": "subjects.create",
+          "callPath": "memory.subjects.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/memory/subjects",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "subjects.retrieve",
+          "callPath": "memory.subjects.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/subjects/{subjectId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "subjects.update",
+          "callPath": "memory.subjects.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/memory/subjects/{subjectId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "subjects.delete",
+          "callPath": "memory.subjects.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/memory/subjects/{subjectId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "memory.usage",
+      "tag": "memory",
+      "operations": [
+        {
+          "operationId": "usage.list",
+          "callPath": "memory.usage.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/memory/usage",
+          "auth": "dual-token",
+          "summary": "Lists in pagination mode `cursor` over day, metric ascending (default sort). Default page size 20; maximum 200. Maximum practical volume class P1 (interactive CRUD and lists) per PERFORMANCE_SPEC."
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-backend-sdk",
+      "role": "appbase-backend-management-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-backend-api",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-backend-sdk",
+        "rust": "sdkwork-iam-backend-sdk",
+        "java": "com.sdkwork:sdkwork-iam-backend-sdk",
+        "python": "sdkwork-iam-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-backend-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-drive-backend-sdk",
+      "role": "drive-backend-memory-export-and-retention-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive.backend",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-backend-sdk",
+        "rust": "sdkwork-drive-backend-sdk",
+        "java": "com.sdkwork:sdkwork-drive-backend-sdk",
+        "python": "sdkwork-drive-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-drive-backend-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-knowledgebase-backend-sdk",
+      "role": "knowledgebase-backend-index-and-eval-capability",
+      "required": false,
+      "apiAuthority": "sdkwork-knowledgebase.backend",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/knowledgebase-backend-sdk",
+        "rust": "sdkwork-knowledgebase-backend-sdk",
+        "java": "com.sdkwork:sdkwork-knowledgebase-backend-sdk",
+        "python": "sdkwork-knowledgebase-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-knowledgebase-backend-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/memory-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-memory-backend-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "powershell -ExecutionPolicy Bypass -File tools/verify_phase1.ps1"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
