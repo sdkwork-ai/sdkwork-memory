@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "aead"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -427,7 +433,7 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
- "md-5",
+ "md-5 0.11.0",
  "pin-project-lite",
  "sha1 0.11.0",
  "sha2 0.11.0",
@@ -691,6 +697,15 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "backon"
+version = "1.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb749c29d5eec277b9d87fa91883d43b3c11057adf8c4c6e1a257943ecbcdf9b"
+dependencies = [
+ "fastrand",
 ]
 
 [[package]]
@@ -1193,6 +1208,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "email-encoding"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b"
+dependencies = [
+ "base64 0.23.1",
+ "memchr",
+]
+
+[[package]]
+name = "email_address"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ac312ad587ffc81c0295a636520aff8b16a5f925c2a9f6a6b2f40453c25b1bc"
+
+[[package]]
 name = "equivalent"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1259,6 +1290,17 @@ name = "find-msvc-tools"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484"
+
+[[package]]
+name = "flate2"
+version = "1.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+dependencies = [
+ "crc32fast",
+ "miniz_oxide",
+ "zlib-rs",
+]
 
 [[package]]
 name = "flume"
@@ -1953,6 +1995,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "lettre"
+version = "0.11.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e02758b223b0a40f9f399e745bd9c63a2b93efd7900bf2724e5d004ed67d1fd7"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "email-encoding",
+ "email_address",
+ "futures-io",
+ "futures-util",
+ "getrandom 0.4.3",
+ "httpdate",
+ "idna",
+ "mime",
+ "nom",
+ "percent-encoding",
+ "quoted_printable",
+ "rustls",
+ "socket2",
+ "tokio",
+ "tokio-rustls",
+ "url",
+ "webpki-roots 1.0.9",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.189"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2028,6 +2097,16 @@ checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
 name = "md-5"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
+dependencies = [
+ "cfg-if",
+ "digest 0.10.7",
+]
+
+[[package]]
+name = "md-5"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
@@ -2049,6 +2128,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
+name = "miniz_oxide"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
 name = "mio"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2057,6 +2146,15 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "nom"
+version = "8.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -2519,6 +2617,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "quoted_printable"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "478e0585659a122aa407eb7e3c0e1fa51b1d8a870038bd29f0cf4a8551eea972"
+
+[[package]]
 name = "r-efi"
 version = "5.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2621,11 +2725,14 @@ version = "1.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5b98ae99461e02895c3a96a25dbe4d852a3d5e5b815d31d5d9e4b5344d99e9"
 dependencies = [
+ "arc-swap",
  "arcstr",
  "async-lock",
+ "backon",
  "bytes",
  "cfg-if",
  "combine",
+ "futures-channel",
  "futures-util",
  "itoa",
  "percent-encoding",
@@ -2790,6 +2897,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d41d731c7d2f962d1ccc364cec258de3c0e93b38c2fb3ba97ac74513048d634"
 dependencies = [
  "aws-lc-rs",
+ "log",
  "once_cell",
  "ring",
  "rustls-pki-types",
@@ -3121,11 +3229,7 @@ dependencies = [
 name = "sdkwork-drive-storage-contract"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "async-trait",
- "sdkwork-drive-config",
- "serde",
- "tokio",
+ "sdkwork-open-storage-contract",
 ]
 
 [[package]]
@@ -3144,19 +3248,7 @@ dependencies = [
 name = "sdkwork-drive-storage-s3"
 version = "0.1.0"
 dependencies = [
- "async-trait",
- "aws-config",
- "aws-credential-types",
- "aws-sdk-s3",
- "aws-smithy-http-client",
- "aws-smithy-runtime-api",
- "aws-smithy-types",
- "aws-smithy-xml",
- "aws-types",
- "futures-util",
- "md-5",
- "sdkwork-drive-storage-contract",
- "tokio",
+ "sdkwork-open-storage-s3",
 ]
 
 [[package]]
@@ -3259,6 +3351,7 @@ dependencies = [
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
  "sdkwork-iam-context-service",
+ "sdkwork-open",
  "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-bootstrap",
@@ -3479,6 +3572,7 @@ dependencies = [
  "async-trait",
  "reqwest",
  "sdkwork-memory-spi",
+ "sdkwork-open-model",
  "serde",
  "serde_json",
  "thiserror",
@@ -3520,6 +3614,448 @@ dependencies = [
  "sdkwork-web-core",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "sdkwork-open"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "rsa",
+ "sdkwork-open-agora",
+ "sdkwork-open-alipay",
+ "sdkwork-open-aliyun",
+ "sdkwork-open-apple",
+ "sdkwork-open-aws",
+ "sdkwork-open-azure",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-github",
+ "sdkwork-open-google",
+ "sdkwork-open-huawei",
+ "sdkwork-open-livekit",
+ "sdkwork-open-mailgun",
+ "sdkwork-open-messaging",
+ "sdkwork-open-meta",
+ "sdkwork-open-model",
+ "sdkwork-open-payment",
+ "sdkwork-open-paypal",
+ "sdkwork-open-postmark",
+ "sdkwork-open-resend",
+ "sdkwork-open-rtc",
+ "sdkwork-open-sendgrid",
+ "sdkwork-open-smtp",
+ "sdkwork-open-storage",
+ "sdkwork-open-stripe",
+ "sdkwork-open-tencentcloud",
+ "sdkwork-open-volcengine",
+ "sdkwork-open-weibo",
+ "sdkwork-open-x",
+ "sdkwork-wechat",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-agora"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "sdkwork-open-rtc",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "sdkwork-open-alipay"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "rsa",
+ "sdkwork-open-core",
+ "sdkwork-open-payment",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-aliyun"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "md-5 0.10.6",
+ "percent-encoding",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-rtc",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-apple"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "p256",
+ "rand 0.8.8",
+ "rsa",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-aws"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "percent-encoding",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-azure"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-cloud"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-core"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hex",
+ "hmac 0.12.1",
+ "rand 0.8.8",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-github"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-google"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "rsa",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-huawei"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-livekit"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "sdkwork-open-rtc",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "sdkwork-open-mailgun"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-messaging"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-meta"
+version = "0.4.0"
+dependencies = [
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-model"
+version = "0.4.0"
+
+[[package]]
+name = "sdkwork-open-payment"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "sdkwork-open-paypal"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "sdkwork-open-core",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-postmark"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-resend"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-rtc"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-sendgrid"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-smtp"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "lettre",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-storage"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-storage-contract"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-storage-s3"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sdk-s3",
+ "aws-smithy-http-client",
+ "aws-smithy-runtime-api",
+ "aws-smithy-types",
+ "aws-smithy-xml",
+ "aws-types",
+ "futures-util",
+ "md-5 0.11.0",
+ "sdkwork-open-storage",
+ "sdkwork-open-storage-contract",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-stripe"
+version = "0.4.0"
+dependencies = [
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-tencentcloud"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "flate2",
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-cloud",
+ "sdkwork-open-core",
+ "sdkwork-open-messaging",
+ "sdkwork-open-rtc",
+ "sdkwork-open-storage",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-volcengine"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "sdkwork-open-core",
+ "sdkwork-open-rtc",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-weibo"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-open-x"
+version = "0.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "hmac 0.12.1",
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "url",
 ]
 
 [[package]]
@@ -3734,6 +4270,98 @@ dependencies = [
  "sdkwork-database-lifecycle",
  "sdkwork-database-spi",
  "sdkwork-database-sqlx",
+]
+
+[[package]]
+name = "sdkwork-wechat"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-channels",
+ "sdkwork-wechat-miniprogram",
+ "sdkwork-wechat-official-account",
+ "sdkwork-wechat-open-platform",
+ "sdkwork-wechat-payment",
+ "sdkwork-wechat-protocol",
+]
+
+[[package]]
+name = "sdkwork-wechat-channels"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-wechat-miniprogram"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-wechat-official-account"
+version = "0.4.0"
+dependencies = [
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-wechat-open-platform"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-wechat-payment"
+version = "0.4.0"
+dependencies = [
+ "aes-gcm 0.10.3",
+ "async-trait",
+ "base64 0.22.1",
+ "hex",
+ "hmac 0.12.1",
+ "md-5 0.10.6",
+ "percent-encoding",
+ "rand 0.8.8",
+ "rsa",
+ "sdkwork-open-payment",
+ "sdkwork-wechat-protocol",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+ "url",
+]
+
+[[package]]
+name = "sdkwork-wechat-protocol"
+version = "0.4.0"
+dependencies = [
+ "aes 0.8.4",
+ "async-trait",
+ "base64 0.22.1",
+ "cbc",
+ "hex",
+ "rand 0.8.8",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -3953,6 +4581,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "simd-adler32"
+version = "0.3.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
 name = "simd_cesu8"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4168,7 +4802,7 @@ dependencies = [
  "hmac 0.13.0",
  "itoa",
  "log",
- "md-5",
+ "md-5 0.11.0",
  "memchr",
  "rand 0.10.3",
  "serde",
@@ -5206,6 +5840,12 @@ dependencies = [
  "quote",
  "syn 3.0.6",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 
 [[package]]
 name = "zmij"

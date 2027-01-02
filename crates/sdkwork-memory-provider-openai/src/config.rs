@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+use sdkwork_open_model::openai::OPENAI_API_BASE_URL;
+
 const ENV_API_KEY: &str = "SDKWORK_MEMORY_OPENAI_API_KEY";
 const ENV_BASE_URL: &str = "SDKWORK_MEMORY_OPENAI_BASE_URL";
 const ENV_EMBEDDING_MODEL: &str = "SDKWORK_MEMORY_OPENAI_EMBEDDING_MODEL";
@@ -16,7 +18,7 @@ const ENV_CHAT_MODEL: &str = "SDKWORK_MEMORY_OPENAI_CHAT_MODEL";
 const ENV_TIMEOUT_SECS: &str = "SDKWORK_MEMORY_OPENAI_TIMEOUT_SECS";
 const ENV_EMBED_BATCH_MAX_BYTES: &str = "SDKWORK_MEMORY_EMBED_BATCH_MAX_BYTES";
 
-const DEFAULT_BASE_URL: &str = "https://api.openai.com/v1";
+const DEFAULT_BASE_URL: &str = OPENAI_API_BASE_URL;
 const DEFAULT_EMBEDDING_MODEL: &str = "text-embedding-3-small";
 const DEFAULT_EMBEDDING_DIMENSIONS: usize = 1536;
 const DEFAULT_CHAT_MODEL: &str = "gpt-4o-mini";
@@ -32,7 +34,7 @@ pub(crate) const MAX_EMBED_BATCH_MAX_BYTES: usize = 16 * 1024 * 1024;
 #[derive(Clone, Default)]
 pub struct OpenAiProviderConfig {
     /// Root of the REST API, without a trailing slash
-    /// (e.g. `https://api.openai.com/v1`).
+    /// (for example, the OpenAI API base URL exposed by `sdkwork-open-model`).
     pub base_url: String,
     pub api_key: String,
     /// Model used for embedding requests.
