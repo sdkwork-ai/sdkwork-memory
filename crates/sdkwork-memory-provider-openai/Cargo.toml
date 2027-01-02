@@ -16,6 +16,7 @@ serde.workspace = true
 serde_json.workspace = true
 sdkwork-memory-spi.workspace = true
 sdkwork-open-model = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-model" }
+sdkwork-open-openai = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-openai" }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["time"] }
 tracing.workspace = true

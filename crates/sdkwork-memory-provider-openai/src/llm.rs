@@ -20,19 +20,13 @@ impl OpenAiLlm {
     }
 
     fn url(&self) -> String {
-        format!("{}/chat/completions", self.config.base_url)
+        sdkwork_open_openai::chat::chat_completions_url(&self.config.base_url)
     }
 }
 
 /// Build the request body for a single-turn completion with JSON output.
 pub fn build_chat_request(model: &str, prompt: &str) -> Value {
-    serde_json::json!({
-        "model": model,
-        "messages": [
-            { "role": "user", "content": prompt }
-        ],
-        "response_format": { "type": "json_object" }
-    })
+    sdkwork_open_openai::chat::build_chat_request(model, prompt, true)
 }
 
 /// Extract the assistant message from a chat completions response.
@@ -41,18 +35,12 @@ pub fn build_chat_request(model: &str, prompt: &str) -> Value {
 /// provider that returns prose surfaces as a port error instead of flowing
 /// into JSON parsing downstream.
 pub fn parse_chat_response(payload: &Value) -> MemorySpiResult<String> {
-    let content = payload
-        .get("choices")
-        .and_then(Value::as_array)
-        .and_then(|choices| choices.first())
-        .and_then(|first| first.get("message"))
-        .and_then(|message| message.get("content"))
-        .and_then(Value::as_str)
-        .ok_or_else(|| MemorySpiError::PortOperationFailed {
+    sdkwork_open_openai::chat::parse_chat_response(payload).map_err(|message| {
+        MemorySpiError::PortOperationFailed {
             port: "LanguageModelPort".to_string(),
-            message: "chat response is missing choices[0].message.content".to_string(),
-        })?;
-    Ok(content.to_string())
+            message,
+        }
+    })
 }
 
 #[async_trait::async_trait]

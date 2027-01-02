@@ -18,96 +18,41 @@ impl OpenAiEmbeddings {
     }
 
     fn url(&self) -> String {
-        format!("{}/embeddings", self.config.base_url)
+        sdkwork_open_openai::embeddings::embeddings_url(&self.config.base_url)
     }
 }
 
 /// Build the request body for the embeddings endpoint.
 pub fn build_embeddings_request(model: &str, input: &str) -> Value {
-    serde_json::json!({
-        "model": model,
-        "input": [input],
-    })
+    sdkwork_open_openai::embeddings::build_embeddings_request(model, input)
 }
 
 /// Build a batched request body; the API preserves input order in `data`.
 pub fn build_batch_embeddings_request(model: &str, inputs: &[String]) -> Value {
-    serde_json::json!({
-        "model": model,
-        "input": inputs,
-    })
+    sdkwork_open_openai::embeddings::build_batch_embeddings_request(model, inputs)
 }
 
 /// Extract vectors in `data` order, validating every entry.
 pub fn parse_batch_embeddings_response(payload: &Value) -> MemorySpiResult<Vec<Vec<f32>>> {
-    let data = payload
-        .get("data")
-        .and_then(Value::as_array)
-        .ok_or_else(|| MemorySpiError::PortOperationFailed {
+    sdkwork_open_openai::embeddings::parse_batch_embeddings_response(payload).map_err(|message| {
+        MemorySpiError::PortOperationFailed {
             port: "EmbeddingModelPort".to_string(),
-            message: "embedding response is missing data".to_string(),
-        })?;
-    data.iter()
-        .map(|entry| {
-            parse_embeddings_response(&serde_json::json!({
-                "data": [{ "embedding": entry.get("embedding").cloned().unwrap_or(Value::Null) }]
-            }))
-        })
-        .collect()
+            message,
+        }
+    })
 }
 
 /// Extract the first vector from an `/embeddings` response.
 ///
-/// The response shape is `{"data": [{"embedding": [..], "index": 0}, ..]}`;
-/// requests carry a single input, so `index` 0 is the answer. Malformed
-/// payloads are provider faults and surface as port errors rather than empty
-/// vectors, so a degraded provider cannot silently score everything zero.
+/// The response shape is `{"data": [{"embedding": [..], "index": 0}, ..]}`; the
+/// open-openai helper validates the shape and returns a unit-normalized vector.
 pub fn parse_embeddings_response(payload: &Value) -> MemorySpiResult<Vec<f32>> {
-    let vector = payload
-        .get("data")
-        .and_then(Value::as_array)
-        .and_then(|data| data.first())
-        .and_then(|first| first.get("embedding"))
-        .and_then(Value::as_array)
-        .ok_or_else(|| MemorySpiError::PortOperationFailed {
+    sdkwork_open_openai::embeddings::parse_embeddings_response(payload).map_err(|message| {
+        MemorySpiError::PortOperationFailed {
             port: "EmbeddingModelPort".to_string(),
-            message: "embedding response is missing data[0].embedding".to_string(),
-        })?;
-    let mut vector = vector
-        .iter()
-        .map(|component| {
-            component
-                .as_f64()
-                .map(|component| component as f32)
-                .ok_or_else(|| MemorySpiError::PortOperationFailed {
-                    port: "EmbeddingModelPort".to_string(),
-                    message: "embedding vector contains a non-numeric component".to_string(),
-                })
-        })
-        .collect::<MemorySpiResult<Vec<f32>>>()?;
-    if vector.is_empty() {
-        return Err(MemorySpiError::PortOperationFailed {
-            port: "EmbeddingModelPort".to_string(),
-            message: "embedding vector is empty".to_string(),
-        });
-    }
-    // Downstream similarity treats vectors as unit-length directions.
-    let norm = vector
-        .iter()
-        .map(|component| (*component as f64) * (*component as f64))
-        .sum::<f64>()
-        .sqrt();
-    if !norm.is_finite() || norm <= f64::EPSILON {
-        return Err(MemorySpiError::PortOperationFailed {
-            port: "EmbeddingModelPort".to_string(),
-            message: "embedding vector has zero magnitude".to_string(),
-        });
-    }
-    let norm = norm as f32;
-    for component in &mut vector {
-        *component /= norm;
-    }
-    Ok(vector)
+            message,
+        }
+    })
 }
 
 #[async_trait::async_trait]
